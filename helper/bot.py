@@ -74,7 +74,7 @@ async def inline_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
         title="🎛 SELFIX | پنل مدیریت",
         description="ارسال پنل اصلی در همین گفتگو",
         input_message_content=InputTextMessageContent(
-            "🎛 پنل مدیریت SELFIX\\nیک بخش را انتخاب کن."
+            "🎛 پنل مدیریت SELFIX\nیک بخش را انتخاب کن."
         ),
         reply_markup=main_menu(),
     )
