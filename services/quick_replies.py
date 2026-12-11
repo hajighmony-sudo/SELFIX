@@ -1,5 +1,4 @@
 """Owner-scoped quick replies with bounded matching and per-chat cooldowns."""
-import asyncio
 import logging
 import time
 
@@ -24,8 +23,19 @@ class QuickReplyService:
         if not reply_text or len(reply_text) > 1500:
             raise ValueError("متن پاسخ باید بین ۱ تا ۱۵۰۰ نویسه باشد.")
         async with AsyncSessionLocal() as session:
-            row = QuickReply(user_id=user_id, keyword=keyword, reply_text=reply_text, enabled=True)
-            session.add(row)
+            result = await session.execute(
+                select(QuickReply).where(
+                    QuickReply.user_id == user_id,
+                    QuickReply.keyword == keyword,
+                )
+            )
+            row = result.scalar_one_or_none()
+            if row:
+                row.reply_text = reply_text
+                row.enabled = True
+            else:
+                row = QuickReply(user_id=user_id, keyword=keyword, reply_text=reply_text, enabled=True)
+                session.add(row)
             await session.commit()
             await session.refresh(row)
             return row
