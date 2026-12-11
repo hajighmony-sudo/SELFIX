@@ -89,44 +89,24 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import json, os, urllib.error, urllib.parse, urllib.request
+          API="https://api.telegram.org/bot${BOT_TOKEN}"
+          echo "Checking Telegram bot credentials..."
+          ME="$(curl --retry 3 --retry-all-errors --connect-timeout 15 --max-time 40 --silent --show-error "${API}/getMe")"
+          echo "${ME}" | jq -e '.ok == true' >/dev/null || {
+            echo "${ME}" | jq -r '.description // "Telegram getMe failed"'
+            exit 1
+          }
+          echo "Telegram bot authentication succeeded."
 
-          token = os.environ["BOT_TOKEN"]
-          base = f"https://api.telegram.org/bot{token}"
-
-          def call(method, values=None):
-              data = urllib.parse.urlencode(values or {}).encode() if values is not None else None
-              req = urllib.request.Request(
-                  f"{base}/{method}",
-                  data=data,
-                  headers={"Content-Type": "application/x-www-form-urlencoded"},
-              )
-              try:
-                  with urllib.request.urlopen(req, timeout=30) as response:
-                      result = json.load(response)
-              except urllib.error.HTTPError as exc:
-                  raw = exc.read().decode("utf-8", "replace")
-                  try:
-                      detail = json.loads(raw).get("description", "Telegram API error")
-                  except Exception:
-                      detail = "Telegram API returned an unreadable error"
-                  print(f"::error::Telegram {method} failed (HTTP {exc.code}): {detail}")
-                  raise SystemExit(1)
-              if not result.get("ok"):
-                  print(f"::error::Telegram {method} failed: {result.get('description', 'unknown error')}")
-                  raise SystemExit(1)
-              return result["result"]
-
-          bot = call("getMe")
-          print(f"Telegram bot authenticated: @{bot.get('username', 'unknown')}")
-
-          webhook_url = os.environ["WORKER_URL"].rstrip("/") + "/telegram/webhook"
-          call("setWebhook", {
-              "url": webhook_url,
-              "secret_token": os.environ["WEBHOOK_SECRET"],
-              "allowed_updates": json.dumps(["message", "callback_query"]),
-              "drop_pending_updates": "false",
-          })
-          print(f"Telegram webhook registered successfully: {webhook_url}")
-          PY
+          echo "Registering webhook..."
+          RESULT="$(curl --retry 3 --retry-all-errors --connect-timeout 15 --max-time 40 \
+            --silent --show-error --request POST "${API}/setWebhook" \
+            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
+            --data-urlencode "secret_token=${WEBHOOK_SECRET}" \
+            --data-urlencode 'allowed_updates=["message","callback_query"]' \
+            --data-urlencode "drop_pending_updates=false")"
+          echo "${RESULT}" | jq -e '.ok == true' >/dev/null || {
+            echo "${RESULT}" | jq -r '.description // "Telegram setWebhook failed"'
+            exit 1
+          }
+          echo "Telegram webhook registered successfully."
