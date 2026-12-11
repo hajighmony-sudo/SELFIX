@@ -51,6 +51,7 @@ class SelfBot:
         self.timer_task = None
         self.control_task = None
         self._runtime_paused = False
+        self.owner_id = None  # resolved from the authenticated Telegram session
 
     def cmd(self, pattern: str):
         return events.NewMessage(outgoing=True, pattern=re.compile(pattern, re.S | re.I))
@@ -62,14 +63,14 @@ class SelfBot:
         # اتصال تلگرام باز می‌ماند تا پس از /start در هلپر، سلف بدون ورود مجدد فعال شود.
         @c.on(events.NewMessage)
         async def runtime_guard(event):
-            if not await is_runtime_enabled():
+            if not await is_runtime_enabled(self.owner_id):
                 raise events.StopPropagation
 
         # ---- خاموشی سراسری ----
         @c.on(self.cmd(r"^\.خاموشی$"))
         async def shutdown_handler(event):
             await event.edit("⛔️ خاموشی سراسری فعال شد؛ فعالیت ربات و سلف متوقف شد. برای روشن‌کردن، در ربات هلپر /start را بفرست.")
-            await set_runtime_enabled(False)
+            await set_runtime_enabled(False, self.owner_id)
 
         # ---- پنل ----
         @c.on(self.cmd(r"^(?:\.?پنل|\.?panel)$"))
@@ -992,9 +993,9 @@ class SelfBot:
             await self.security.handle_edited(event)
 
     async def run_control_tasks(self, owner_id: int):
-        """Run helper jobs and supervise background services across global standby."""
+        """Run this account's jobs and services without affecting other accounts."""
         while True:
-            enabled = await is_runtime_enabled()
+            enabled = await is_runtime_enabled(owner_id)
             if not enabled:
                 if not self._runtime_paused:
                     logger.info("Global shutdown active; pausing selfbot services")
@@ -1142,9 +1143,10 @@ class SelfBot:
     async def start(self):
         await init_db()
         await self.client.start()
-        self.register_handlers()
         me = await self.client.get_me()
-        enabled = await is_runtime_enabled()
+        self.owner_id = int(me.id)
+        self.register_handlers()
+        enabled = await is_runtime_enabled(self.owner_id)
         self._runtime_paused = not enabled
         if enabled:
             try:
@@ -1160,7 +1162,7 @@ class SelfBot:
                 self.cloudflare_task = asyncio.create_task(self.cloudflare_sync.run())
                 logger.info("Cloudflare heartbeat enabled")
         else:
-            logger.info("Global shutdown is already active; selfbot entering standby")
+            logger.info("Account runtime is disabled or global shutdown is active; entering standby")
         self.control_task = asyncio.create_task(self.run_control_tasks(me.id))
         logger.info("SelfBot started as %s (%s)", me.first_name, me.id)
         print(f"✅ سلف روشن: {me.first_name} | {me.id}")
