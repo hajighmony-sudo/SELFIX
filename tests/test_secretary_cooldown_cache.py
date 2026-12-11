@@ -9,7 +9,7 @@ class SecretaryCooldownCacheTests(unittest.TestCase):
 
     def test_expired_entries_are_removed(self):
         self.service._secretary_last_sent = {1: 10.0, 2: 95.0}
-        self.service._prune_secretary_cooldowns(100.0, incoming_chat_id=3)
+        self.service._prune_secretary_cooldowns(100.0, incoming_chat_id=3, max_age_seconds=60)
         self.assertNotIn(1, self.service._secretary_last_sent)
         self.assertIn(2, self.service._secretary_last_sent)
 
