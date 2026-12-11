@@ -98,10 +98,16 @@ class GroupsService:
         return True
 
     async def check_filtered_word(self, event, me_id: int) -> bool:
-        if not event.raw_text or event.sender_id == me_id:
+        if not event.raw_text or event.sender_id == me_id or not event.is_group:
             return False
-        text = event.raw_text.lower()
+        text = event.raw_text.casefold()
         async with AsyncSessionLocal() as session:
+            settings_result = await session.execute(select(GroupSettings).where(
+                and_(GroupSettings.user_id == me_id, GroupSettings.chat_id == event.chat_id)
+            ))
+            group_settings = settings_result.scalar_one_or_none()
+            if not group_settings or not group_settings.word_filter:
+                return False
             result = await session.execute(
                 select(FilteredWord).where(FilteredWord.user_id == me_id)
             )
