@@ -278,8 +278,11 @@ async def dashboard_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if value == "📊 وضعیت سلف":
         active = await login_manager.get_session(user.id)
+        enabled = await is_runtime_enabled(user.id)
+        connection = "🟢 حساب متصل است." if active else "⚪ حسابی متصل نشده است."
+        runtime = "🟢 سلف این حساب روشن است." if enabled else "⏸ سلف این حساب خاموش است."
         return await message.reply_text(
-            "🟢 حساب متصل است." if active else "⚪ حسابی متصل نشده است.",
+            connection + "\n" + runtime,
             reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
         )
     if value == "📚 راهنما":
@@ -350,6 +353,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_chat.type != "private":
         await update.message.reply_text("داشبورد و اتصال حساب فقط در گفتگوی خصوصی ربات انجام می‌شود.")
         return
+    # Each authorized Telegram user controls only their own selfbot runtime.
+    await set_runtime_enabled(True, user.id)
+    # The primary owner may also release the global emergency stop.
     if _is_admin(user.id):
         await set_runtime_enabled(True)
     await update.message.reply_text(
