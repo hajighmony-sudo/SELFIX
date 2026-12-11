@@ -194,43 +194,52 @@ class ProfileService:
     async def _clock_loop(self, user_id: int):
         try:
             while self._running:
-                if not await self._apply_clock(user_id):
-                    return
-                status = await self.get_clock_status(user_id)
-                await asyncio.sleep(30 if status["format"] in {"seconds", "jalali_seconds"} else 60)
+                try:
+                    if not await self._apply_clock(user_id):
+                        return
+                    status = await self.get_clock_status(user_id)
+                    delay = 30 if status["format"] in {"seconds", "jalali_seconds"} else 60
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("Clock update failed; retrying on next interval")
+                    delay = 60
+                await asyncio.sleep(delay)
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logger.exception("Clock loop failed")
-            await asyncio.sleep(60)
         finally:
             self._running = False
             if self._clock_task is asyncio.current_task():
                 self._clock_task = None
 
-    async def set_name(self, first_name: str, last_name: str = ""):
+    async def set_name(self, first_name: str, last_name: str = None):
         first_name = first_name.strip()
         if not first_name:
             raise ValueError("اسم نمی‌تواند خالی باشد")
+        me = await self.client.get_me()
+        update_clock = False
         async with AsyncSessionLocal() as session:
             result = await session.execute(
-                select(UserSettings).where(UserSettings.user_id == (await self.client.get_me()).id)
+                select(UserSettings).where(UserSettings.user_id == me.id)
             )
             obj = result.scalar_one_or_none()
             if obj and obj.clock_enabled and obj.clock_in_name:
                 obj.original_first_name = first_name[:64]
                 await session.commit()
-                await self._apply_clock(obj.user_id)
-                return True
-        await self.client(UpdateProfileRequest(
-            first_name=first_name[:64],
-            last_name=last_name[:64] if last_name else ""
-        ))
+                update_clock = True
+        if update_clock:
+            await self._apply_clock(me.id)
+            return True
+        kwargs = {"first_name": first_name[:64]}
+        if last_name is not None:
+            kwargs["last_name"] = last_name[:64]
+        await self.client(UpdateProfileRequest(**kwargs))
         return True
 
     async def set_bio(self, about: str):
         about = about.strip()
         me = await self.client.get_me()
+        update_clock = False
         async with AsyncSessionLocal() as session:
             result = await session.execute(
                 select(UserSettings).where(UserSettings.user_id == me.id)
@@ -239,8 +248,10 @@ class ProfileService:
             if obj and obj.clock_enabled and obj.clock_in_bio:
                 obj.original_bio = about[:70]
                 await session.commit()
-                await self._apply_clock(obj.user_id)
-                return True
+                update_clock = True
+        if update_clock:
+            await self._apply_clock(me.id)
+            return True
         await self.client(UpdateProfileRequest(about=about[:70]))
         return True
 
