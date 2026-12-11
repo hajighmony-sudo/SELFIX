@@ -136,8 +136,12 @@ async def _set_group_flag(user_id: int, chat_id: int, field: str, enabled: bool)
 
 
 async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, payload: dict):
-    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link", "user_block", "user_unblock"}:
+    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link", "user_block", "user_unblock", "selfbot_command"}:
         raise ValueError("نوع کار پشتیبانی نمی‌شود")
+    if task_type == "selfbot_command":
+        command = str(payload.get("command", "")).strip()
+        if command != ".devices" and not command.startswith((".anim ", ".selfdestruct ")):
+            raise ValueError("فرمان سلف‌بات مجاز نیست")
     async with AsyncSessionLocal() as session:
         task = SelfbotTask(
             owner_id=owner_id,
@@ -1899,6 +1903,21 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "تا زمان تکمیل backend، هیچ عملکردی به این گزینه نسبت داده نمی‌شود.",
             reply_markup=back_main(),
         )
+    elif data == "self_devices":
+        try:
+            await _enqueue_selfbot_task(
+                query.from_user.id,
+                int(query.message.chat_id),
+                "selfbot_command",
+                {"command": ".devices"},
+            )
+            await query.edit_message_text(
+                "📱 درخواست دریافت دستگاه‌ها ثبت شد. اگر سلف‌بات متصل و در حال اجرا باشد، گزارش نشست‌ها در همین گفتگو نمایش داده می‌شود.",
+                reply_markup=back_main(),
+            )
+        except Exception as exc:
+            logger.exception("Could not enqueue active-device request")
+            await query.edit_message_text("❌ ثبت درخواست دستگاه‌ها انجام نشد: " + str(exc)[:180], reply_markup=back_main())
     elif data == "self_status":
         session = await login_manager.get_session(query.from_user.id)
         status = "🟢 نشست ذخیره‌شده موجود است" if session else "🔴 نشست ذخیره‌شده‌ای وجود ندارد"
