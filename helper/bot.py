@@ -161,9 +161,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "act_photo": "photo", "act_video": "video", "act_doc": "doc",
             "act_sticker": "sticker", "act_game": "game",
         }
-        command = ".آنلاین روشن" if data == "act_online" else ".اکشن " + action_names.get(data, "off")
+        if data == "act_online":
+            command = ".آنلاین روشن یا .آنلاین خاموش"
+        else:
+            command = ".اکشن " + action_names.get(data, "off")
         await query.edit_message_text(
-            "این دستور را در گفتگوی سلف‌بات ارسال کن:\\n" + command,
+            "دستور را در گفتگوی سلف‌بات ارسال کن:\\n" + command,
             reply_markup=action_menu(),
         )
     elif data == "msg_textformat":
