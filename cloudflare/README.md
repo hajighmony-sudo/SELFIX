@@ -40,3 +40,9 @@ Worker از همان D1 با نام `selfix-cloud-db` استفاده می‌کن
 
 ## جلوگیری از تداخل Webhook و Polling
 Webhook این Worker و اجرای Python با long polling دو روش جایگزین برای دریافت Updateهای یک Bot Token هستند؛ آن‌ها را هم‌زمان فعال نکن. اگر نسخه Edge را deploy می‌کنی، همان توکن نباید هم‌زمان در run_helper.py با polling اجرا شود. برای نسخه کامل شامل Self Runtime، از مسیر Python + میزبان دائمی استفاده کن و Webhook Worker را برای همان توکن ثبت نکن. همچنین این Worker Edge فقط قابلیت‌های پیاده‌سازی‌شده در فایل worker.js را ارائه می‌دهد و جایگزین همه handlerهای Python نیست.
+
+
+## وضعیت یکپارچه با داشبورد Python
+پنل Python/Telethon یک گزینه «وضعیت کامل سیستم» دارد. با تنظیم `CLOUDFLARE_API_URL` و `CLOUDFLARE_API_TOKEN`، این صفحه آخرین heartbeat ثبت‌شده در `selfix-cloud-api` را می‌خواند. داده ارسالی heartbeat فقط نسخه و وضعیت سرویس است؛ نشست‌ها، شناسه کاربر، پیام‌ها، شماره تلفن و تنظیمات خصوصی ارسال نمی‌شوند.
+
+**نکته عملیاتی:** فایل‌های `cloudflare/telegram/**` با Push روی شاخه توسعه به‌صورت خودکار Deploy می‌شوند و Workflow آن‌ها webhook تلگرام را ثبت می‌کند. تا وقتی تصمیم نگرفته‌ای که همین Worker تنها گیرنده Updateهای Bot API باشد، این مسیر را تغییر نده؛ Python long polling و Cloudflare webhook برای یک توکن نباید هم‌زمان فعال باشند.
