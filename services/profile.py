@@ -130,6 +130,17 @@ class ProfileService:
         await self._apply_clock(user_id)
         return True
 
+    async def resume_clock(self, user_id: int):
+        """Resume a previously enabled clock after a process restart."""
+        status = await self.get_clock_status(user_id)
+        if not status["enabled"]:
+            return False
+        if self._clock_task is None or self._clock_task.done():
+            self._running = True
+            self._clock_task = asyncio.create_task(self._clock_loop(user_id))
+            await self._apply_clock(user_id)
+        return True
+
     async def disable_clock(self, user_id: int):
         async with AsyncSessionLocal() as session:
             result = await session.execute(
