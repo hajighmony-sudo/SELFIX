@@ -172,6 +172,15 @@ class ProfileService:
             await self._apply_clock(user_id)
         return True
 
+    async def pause_runtime(self):
+        """Pause the clock worker without changing its saved user preference."""
+        self._running = False
+        task = self._clock_task
+        self._clock_task = None
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
     async def disable_clock(self, user_id: int):
         async with AsyncSessionLocal() as session:
             result = await session.execute(
