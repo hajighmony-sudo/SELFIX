@@ -29,8 +29,16 @@ class SecurityService:
             await session.commit()
 
     async def cache_message(self, event):
-        """ذخیره پیام برای بازیابی حذف/ویرایش"""
+        """Cache message content only while the owner has enabled chat guard."""
         try:
+            me = await self.client.get_me()
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(
+                    select(ChatGuard).where(ChatGuard.user_id == me.id)
+                )
+                guard = result.scalar_one_or_none()
+                if not guard or not guard.enabled:
+                    return
             key = (event.chat_id, event.id)
             self._message_cache[key] = {
                 "text": event.raw_text,
