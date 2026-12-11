@@ -1,11 +1,13 @@
 """
 Login Manager - لاگین با شماره + کد + ۲FA (بدون API از کاربر)
 """
+import asyncio
+import io
 import logging
 import platform
+import qrcode
 from telethon import TelegramClient
 from telethon.sessions import StringSession
-from telethon.errors import SessionPasswordNeededError, PhoneCodeInvalidError, PhoneNumberInvalidError
 from sqlalchemy import select
 from database.db import AsyncSessionLocal
 from database.models import SessionData
@@ -15,95 +17,76 @@ logger = logging.getLogger(__name__)
 
 
 class LoginManager:
-    def __init__(self):
-        self._pending = {}  # user_id -> {client, phone, phone_code_hash}
+    """QR-only account linking. OTP and 2FA secrets are never collected by the helper bot."""
 
-    async def start_login(self, user_id: int, phone: str):
-        """شروع لاگین - ارسال کد به شماره"""
+    def __init__(self):
+        self._pending = {}  # owner_id -> {client, qr, task}
+
+    def _new_client(self):
+        return TelegramClient(
+            StringSession(),
+            settings.API_ID,
+            settings.API_HASH,
+            device_model="SELFIX",
+            system_version=f"{platform.system()} {platform.release()}",
+            app_version="0.9.0",
+            lang_code="fa",
+            system_lang_code="fa",
+        )
+
+    async def start_qr_login(self, user_id: int):
         await self.cancel_login(user_id)
         if not settings.API_ID or not settings.API_HASH:
             return False, (
-                "⚙️ ورود حساب شخصی هنوز تنظیم نشده است. برای اتصال شماره تلفن، "
-                "API_ID و API_HASH معتبر باید در فایل .env محیط اجرا قرار بگیرند. "
-                "ربات هلپر بدون این دو مقدار هم قابل اجراست."
-            )
-        client = None
+                "تنظیمات برنامه تلگرام روی میزبان کامل نیست. API_ID و API_HASH باید فقط "
+                "در Secretهای خصوصی محیط اجرا تنظیم شوند؛ آن‌ها را در چت نفرست."
+            ), None
+        client = self._new_client()
         try:
-            client = TelegramClient(
-                StringSession(),
-                settings.API_ID,
-                settings.API_HASH,
-                device_model="SELFIX Desktop",
-                system_version=f"{platform.system()} {platform.release()}",
-                app_version="1.0.0",
-                lang_code="fa",
-                system_lang_code="fa",
-            )
             await client.connect()
-            result = await client.send_code_request(phone)
-            self._pending[user_id] = {
-                "client": client,
-                "phone": phone,
-                "phone_code_hash": result.phone_code_hash,
-            }
-            return True, "✅ کد تایید به تلگرام شما ارسال شد.\nکد را ارسال کنید:"
-        except PhoneNumberInvalidError:
-            if client is not None:
+            qr = await client.qr_login()
+            image = qrcode.make(qr.url)
+            output = io.BytesIO()
+            image.save(output, format="PNG")
+            output.seek(0)
+            self._pending[user_id] = {"client": client, "qr": qr}
+            return True, (
+                "برای اتصال، در برنامه رسمی تلگرام به Settings → Devices → Link Desktop Device برو "
+                "و این QR را اسکن کن. کد ورود و رمز دومرحله‌ای را در ربات ارسال نکن. "
+                "QR موقت است و در صورت انقضا دوباره درخواست بده."
+            ), output
+        except Exception:
+            logger.exception("Could not start QR login")
+            try:
                 await client.disconnect()
-            return False, "❌ شماره نامعتبر است. با کد کشور وارد کنید (مثال +98912...)"
-        except Exception as e:
-            if client is not None:
-                try:
-                    await client.disconnect()
-                except Exception:
-                    logger.warning("Could not close failed login client", exc_info=True)
-            logger.exception("start_login failed")
-            return False, "❌ شروع ورود ناموفق بود. تنظیمات و اتصال شبکه را بررسی کنید."
+            except Exception:
+                pass
+            return False, "شروع اتصال QR ناموفق بود؛ تنظیمات و اتصال میزبان را بررسی کن.", None
 
-    async def verify_code(self, user_id: int, code: str):
-        """تایید کد ورودی"""
+    async def finish_qr_login(self, user_id: int):
         data = self._pending.get(user_id)
         if not data:
-            return False, "جلسه لاگین پیدا نشد. /login را دوباره شروع کنید.", None
-        client: TelegramClient = data["client"]
+            return False, "درخواست QR فعالی پیدا نشد."
+        client = data["client"]
         try:
-            await client.sign_in(
-                phone=data["phone"],
-                code=code,
-                phone_code_hash=data["phone_code_hash"],
-            )
+            await asyncio.wait_for(data["qr"].wait(), timeout=180)
+            me = await client.get_me()
             session_string = client.session.save()
-            await self._save_session(user_id, data["phone"], session_string)
-            await client.disconnect()
-            del self._pending[user_id]
-            return True, "✅ لاگین موفق! سلف آماده است.\nحالا run_selfbot.py را اجرا کنید.", session_string
-        except SessionPasswordNeededError:
-            return False, "🔒 این اکانت رمز دو مرحله‌ای (۲FA) دارد.\nرمز را ارسال کنید:", None
-        except PhoneCodeInvalidError:
-            return False, "❌ کد نادرست است. دوباره تلاش کنید.", None
-        except Exception as e:
-            logger.exception("verify_code failed")
-            return False, "❌ تأیید کد ناموفق بود. دوباره تلاش کنید یا /cancel بزنید.", None
-
-    async def verify_password(self, user_id: int, password: str):
-        """تایید رمز دو مرحله‌ای"""
-        data = self._pending.get(user_id)
-        if not data:
-            return False, "جلسه لاگین پیدا نشد.", None
-        client: TelegramClient = data["client"]
-        try:
-            await client.sign_in(password=password)
-            session_string = client.session.save()
-            await self._save_session(user_id, data["phone"], session_string)
-            await client.disconnect()
-            del self._pending[user_id]
-            return True, "✅ لاگین با ۲FA موفق! سلف آماده است.", session_string
-        except Exception as e:
-            logger.exception("verify_password failed")
-            return False, "❌ تأیید دومرحله‌ای ناموفق بود. دوباره تلاش کنید یا /cancel بزنید.", None
+            await self._save_session(user_id, getattr(me, "phone", None) or "QR", session_string)
+            return True, "اتصال حساب تأیید شد. هسته Python در صورت فعال‌بودن، به‌صورت خودکار متصل می‌شود."
+        except asyncio.TimeoutError:
+            return False, "QR منقضی شد؛ از پنل دوباره اتصال QR را آغاز کن."
+        except Exception:
+            logger.exception("QR login did not complete")
+            return False, "تأیید QR انجام نشد یا توسط تلگرام رد شد."
+        finally:
+            self._pending.pop(user_id, None)
+            try:
+                await client.disconnect()
+            except Exception:
+                logger.debug("QR client disconnect failed", exc_info=True)
 
     async def cancel_login(self, user_id: int):
-        """Disconnect and discard a pending login without touching saved sessions."""
         data = self._pending.pop(user_id, None)
         if not data:
             return False
@@ -112,7 +95,7 @@ class LoginManager:
             try:
                 await client.disconnect()
             except Exception:
-                logger.warning("Could not disconnect pending login", exc_info=True)
+                logger.warning("Could not disconnect pending QR login", exc_info=True)
         return True
 
     async def _save_session(self, user_id: int, phone: str, session_string: str):
@@ -129,7 +112,12 @@ class LoginManager:
 
     async def get_session(self, user_id: int) -> str | None:
         async with AsyncSessionLocal() as session:
-            result = await session.execute(select(SessionData).where(SessionData.user_id == user_id, SessionData.is_active == True))
+            result = await session.execute(
+                select(SessionData).where(
+                    SessionData.user_id == user_id,
+                    SessionData.is_active == True,
+                )
+            )
             sd = result.scalar_one_or_none()
             return sd.session_string if sd else None
 
