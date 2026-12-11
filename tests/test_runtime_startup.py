@@ -46,8 +46,7 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
         async def start_client(*, session_string):
             calls.append(("client", session_string))
 
-        async def yield_then_stop(_seconds):
-            await asyncio.sleep(0)
+        async def stop_after_start(_seconds):
             raise asyncio.CancelledError
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
@@ -56,7 +55,7 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
             runtime.login_manager, "get_active_sessions", side_effect=get_active_sessions
         ), patch.object(
             runtime, "run_selfbot", side_effect=start_client
-        ), patch.object(runtime.asyncio, "sleep", side_effect=yield_then_stop):
+        ), patch.object(runtime.asyncio, "sleep", side_effect=stop_after_start):
             with self.assertRaises(asyncio.CancelledError):
                 await runtime.main()
 
