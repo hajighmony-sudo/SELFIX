@@ -22,6 +22,7 @@ from services.utility import UtilityService, parse_duration
 from services.ai import AIService, SPECIALISTS
 from services.text_tools import decode_base64, encode_base64, pretty_json, sha256_text, text_statistics
 from services.cloudflare_sync import CloudflareSyncService
+from services.runtime_control import is_runtime_enabled, set_runtime_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,13 @@ class SelfBot:
 
     def register_handlers(self):
         c = self.client
+
+        # ---- خاموشی سراسری ----
+        @c.on(self.cmd(r"^\\.خاموشی$"))
+        async def shutdown_handler(event):
+            await event.edit("⛔️ خاموشی سراسری فعال شد؛ ربات و سلف متوقف می‌شوند. برای روشن‌کردن، در ربات هلپر /start را بفرست.")
+            await set_runtime_enabled(False)
+            await c.disconnect()
 
         # ---- پنل ----
         @c.on(self.cmd(r"^(?:\.?پنل|\.?panel)$"))
@@ -948,6 +956,10 @@ class SelfBot:
     async def run_control_tasks(self, owner_id: int):
         """Execute durable jobs submitted by the helper bot using the live user session."""
         while True:
+            if not await is_runtime_enabled():
+                logger.info("Global shutdown requested; disconnecting selfbot client")
+                await self.client.disconnect()
+                return
             task_id = None
             task_type = None
             chat_id = None
