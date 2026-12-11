@@ -7,6 +7,7 @@ import os
 class Settings(BaseSettings):
     API_ID: Optional[int] = Field(default=None, description="Telegram API ID; only required for personal-account login")
     API_HASH: Optional[str] = Field(default=None, description="Telegram API Hash; only required for personal-account login")
+    SESSION_ENCRYPTION_KEY: Optional[str] = Field(default=None, description="Fernet key for encrypting Telegram sessions at rest")
     BOT_TOKEN: str = Field(..., description="Helper Bot Token")
     OWNER_ID: int = Field(..., description="Owner Telegram User ID")
     HELPER_USERNAME: str = Field(default="", description="Helper bot username for inline panel")
