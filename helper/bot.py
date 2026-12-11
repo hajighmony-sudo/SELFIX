@@ -397,6 +397,21 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
                     item.enabled = True
                 await session.commit()
             answer = "ایموجی واکنش ذخیره شد."
+        elif kind == "group_add":
+            try:
+                target_chat_id = int(value)
+            except ValueError as exc:
+                raise ValueError("شناسه عددی گروه را وارد کن؛ معمولاً با ‎-100‎ شروع می‌شود.") from exc
+            if target_chat_id >= 0 or len(str(abs(target_chat_id))) < 5:
+                raise ValueError("شناسه گروه باید شناسه عددی منفی معتبر باشد.")
+            async with AsyncSessionLocal() as session:
+                existing = await session.execute(select(GroupSettings).where(
+                    GroupSettings.user_id == owner_id, GroupSettings.chat_id == target_chat_id
+                ))
+                if existing.scalar_one_or_none() is None:
+                    session.add(GroupSettings(user_id=owner_id, chat_id=target_chat_id))
+                    await session.commit()
+            answer = f"گروه {target_chat_id} به فهرست پنل اضافه شد. برای اجرای کنترل‌ها، حساب سلف باید عضو گروه و دارای مجوزهای لازم باشد."
         elif kind == "group_filter_word":
             if not value or len(value) > 100:
                 raise ValueError("واژه باید بین ۱ تا ۱۰۰ نویسه باشد")
@@ -1092,6 +1107,7 @@ async def _direct_panel_callback(query, context, data: str):
             result = await session.execute(select(GroupSettings).where(GroupSettings.user_id == owner_id).order_by(GroupSettings.chat_id.desc()).limit(20))
             groups = list(result.scalars().all())
         rows = [[button(str(item.chat_id), "group:open:" + str(item.chat_id))] for item in groups]
+        rows.append([button("➕ ثبت شناسه گروه", "input:group_add")])
         rows.append([button("بازگشت", "back:main")])
         await query.edit_message_text("گروه‌های شناسایی‌شده (شناسه گروه را انتخاب کن):" if groups else "هنوز گروهی ثبت نشده؛ سلف‌بات را در یک گروه فعال کن و دوباره بیا.", reply_markup=_inline(rows))
         return
@@ -1472,6 +1488,7 @@ async def _direct_panel_callback(query, context, data: str):
             "profile_name": "نام جدید پروفایل را بفرست (حداکثر ۶۴ نویسه).",
             "profile_bio": "بیوی جدید پروفایل را بفرست (حداکثر ۷۰ نویسه).",
             "profile_copy": "یوزرنیم یا شناسه عددی فرد را برای کپی اطلاعات عمومی پروفایل بفرست.",
+            "group_add": "شناسه عددی گروه را بفرست؛ نمونه: -1001234567890",
             "secretary_text": "متن جدید منشی را بفرست.",
             "secretary_delay": "تأخیر منشی را به ثانیه (۰ تا ۳۰۰) بفرست.",
             "auto_reply": "پاسخ را به شکل «کلمه = متن پاسخ» بفرست.",
