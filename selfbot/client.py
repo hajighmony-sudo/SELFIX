@@ -17,6 +17,7 @@ from services.security import SecurityService
 from services.groups import GroupsService
 from services.media import MediaService
 from services.tools import ToolsService
+from services.utility import UtilityService, parse_duration
 from services.ai import AIService, SPECIALISTS
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ class SelfBot:
         self.groups = GroupsService(self.client)
         self.media = MediaService(self.client)
         self.tools = ToolsService(self.client)
+        self.utility = UtilityService(self.client)
         self.ai = AIService()
 
     def cmd(self, pattern: str):
@@ -650,6 +652,60 @@ class SelfBot:
         async def currency_cmd(event):
             await self.tools.currency(event)
 
+
+        # ---- ابزارهای تکمیلی برگرفته از TelegramSelf ----
+        @c.on(self.cmd(r"^(?:\.?تاریخ|\.?tarikh)$"))
+        async def jalali_date_cmd(event):
+            await self.utility.jalali_date(event)
+
+        @c.on(self.cmd(r"^(?:\.?زمان|\.?time)\s+([A-Za-z_]+/[A-Za-z_+-]+)$"))
+        async def world_time_cmd(event):
+            await self.utility.world_time(event, event.pattern_match.group(1))
+
+        @c.on(self.cmd(r"^(?:\.?عدد تصادفی|\.?randnum)\s+(-?\d+)\s*[-,]\s*(-?\d+)$"))
+        async def random_number_cmd(event):
+            await self.utility.random_number(event, event.pattern_match.group(1), event.pattern_match.group(2))
+
+        @c.on(self.cmd(r"^(?:\.?حافظه|\.?mem)$"))
+        async def memory_cmd(event):
+            await self.utility.memory_usage(event)
+
+        @c.on(self.cmd(r"^(?:\.?تایمر|\.?newtimer)\s+(.+?)\s+(\d+(?:s|m|h|d))$"))
+        async def create_timer_cmd(event):
+            me = await c.get_me()
+            name = event.pattern_match.group(1).strip()
+            try:
+                seconds = parse_duration(event.pattern_match.group(2).lower())
+                timer = await self.utility.create_timer(me.id, event.chat_id, name, seconds)
+                await event.edit(f"⏱ تایمر «{timer.name}» ثبت شد؛ مدت: {event.pattern_match.group(2)}")
+            except ValueError as exc:
+                await event.edit("❌ " + str(exc))
+
+        @c.on(self.cmd(r"^(?:\.?حذف تایمر|\.?deltimer)\s+(.+)$"))
+        async def delete_timer_cmd(event):
+            me = await c.get_me()
+            deleted = await self.utility.delete_timer(me.id, event.pattern_match.group(1).strip())
+            await event.edit("✅ تایمر حذف شد" if deleted else "تایمری با این نام پیدا نشد.")
+
+        @c.on(self.cmd(r"^(?:\.?تایمرها|\.?timers)$"))
+        async def list_timers_cmd(event):
+            me = await c.get_me()
+            items = await self.utility.list_timers(me.id)
+            if not items:
+                return await event.edit("⏱ تایمر فعالی ثبت نشده است.")
+            lines = [f"• {item.name} — {self.utility.remaining_text(item.due_at)}" for item in items]
+            await event.edit("⏱ تایمرهای فعال\n" + "\n".join(lines))
+
+        @c.on(self.cmd(r"^(?:\.?پاکسازی تایمرها|\.?clean timers)$"))
+        async def clear_timers_cmd(event):
+            me = await c.get_me()
+            count = await self.utility.clear_timers(me.id)
+            await event.edit(f"🧹 {count} تایمر حذف شد.")
+
+        @c.on(self.cmd(r"^(?:\.?کیوآر|\.?qr)\s+(.+)$"))
+        async def qr_cmd(event):
+            await self.utility.create_qr(event, event.pattern_match.group(1).strip())
+
         # ---- تقلب (فقط نتیجهی که می‌خواهی — مثل Self1sazbot) ----
         # .تاس | .تاس ۶ | .تقلب تاس ۴ | .بولینگ | .dice 6
         @c.on(self.cmd(
@@ -808,6 +864,7 @@ class SelfBot:
             await self.messaging.resume_automations(me.id)
         except Exception:
             logger.exception("Could not resume saved messaging automations")
+        self.timer_task = asyncio.create_task(self.utility.run_timer_worker())
         logger.info("SelfBot started as %s (%s)", me.first_name, me.id)
         print(f"✅ سلف روشن: {me.first_name} | {me.id}")
         await self.client.run_until_disconnected()

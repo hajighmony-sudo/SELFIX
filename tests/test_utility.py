@@ -1,0 +1,25 @@
+import unittest
+
+from services.utility import parse_duration
+
+
+class UtilityTests(unittest.TestCase):
+    def test_parse_compound_duration(self):
+        self.assertEqual(parse_duration("1d2h30m"), 95400)
+
+    def test_parse_seconds(self):
+        self.assertEqual(parse_duration("15s"), 15)
+
+    def test_rejects_malformed_duration(self):
+        for value in ("", "10", "1mgarbage", "1h-2m"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_duration(value)
+
+    def test_rejects_out_of_range_duration(self):
+        for value in ("4s", "31d"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_duration(value)
+
+
+if __name__ == "__main__":
+    unittest.main()

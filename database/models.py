@@ -234,3 +234,16 @@ class LoginAlertSettings(Base):
     user_id = Column(BigInteger, unique=True, index=True, nullable=False)
     enabled = Column(Boolean, default=True, nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class UtilityTimer(Base):
+    """Owner-scoped reminders delivered to the chat where they were created."""
+    __tablename__ = "utility_timers"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_utility_timer_owner_name"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    chat_id = Column(BigInteger, nullable=False)
+    name = Column(String(80), nullable=False)
+    due_at = Column(DateTime, index=True, nullable=False)
+    created_at = Column(DateTime, default=func.now())

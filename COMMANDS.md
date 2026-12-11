@@ -152,3 +152,19 @@
 - `/wordfilter CHAT_ID on|off`.
 - `/forcejoin CHAT_ID on @channel` یا `/forcejoin CHAT_ID off`.
 - `/filterword CHAT_ID add WORD`, `/filterword CHAT_ID list`, `/filterword CHAT_ID delete ID`, `/filterword CHAT_ID clear`.
+
+
+## ابزارهای تکمیلی
+| فارسی | انگلیسی | توضیح |
+|---|---|---|
+| .تاریخ | .tarikh | تاریخ شمسی امروز |
+| .زمان Europe/Paris | .time Europe/Paris | ساعت منطقه زمانی IANA |
+| .عدد تصادفی 1-100 | .randnum 1-100 | عدد تصادفی در بازه |
+| .حافظه | .mem | بیشترین حافظه مصرف‌شده فرایند |
+| .تایمر استراحت 25m | .newtimer break 25m | یادآور پایدار |
+| .حذف تایمر استراحت | .deltimer break | حذف یک تایمر |
+| .تایمرها | .timers | فهرست تایمرها |
+| .پاکسازی تایمرها | .clean timers | حذف تایمرهای مالک |
+| .کیوآر متن یا لینک | .qr text or link | ساخت تصویر QR |
+
+مدت تایمر از ۵ ثانیه تا ۳۰ روز و با واحدهای s، m، h و d پذیرفته می‌شود. نام تایمر برای هر مالک یکتا است. QR فقط تصویر می‌سازد و محتوای ورودی را باز یا اجرا نمی‌کند.
