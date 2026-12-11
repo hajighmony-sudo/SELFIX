@@ -360,8 +360,15 @@ class SelfBot:
             me = await c.get_me()
             g = event.pattern_match.group(1) or event.pattern_match.group(2)
             en = g in ("روشن", "on")
-            await self.groups.set_anti_spam(me.id, event.chat_id, en)
-            await event.edit(f"📢 ضد اسپم {'روشن' if en else 'خاموش'}")
+            count = int(event.pattern_match.group(3) or 5)
+            window = int(event.pattern_match.group(4) or 6)
+            await self.groups.set_anti_spam(
+                me.id, event.chat_id, en, max_messages=count, window_seconds=window
+            )
+            await event.edit(
+                f"📢 ضد اسپم {'روشن' if en else 'خاموش'}"
+                + (f" ({count} پیام در {window} ثانیه)" if en else "")
+            )
 
         @c.on(self.cmd(r"^(?:\.?فیلتر|\.?filter)\s+(روشن|خاموش|on|off)$"))
         async def filter_toggle_cmd(event):
@@ -493,10 +500,14 @@ class SelfBot:
         @c.on(events.NewMessage(incoming=True))
         async def incoming(event):
             await self.security.cache_message(event)
-            await self.security.handle_silence(event)
-            await self.security.check_locks(event)
+            if await self.security.handle_silence(event):
+                return
+            if await self.security.check_locks(event):
+                return
+            me = await c.get_me()
             if event.is_group:
-                me = await c.get_me()
+                if await self.groups.check_anti_spam(event, me.id):
+                    return
                 if await self.groups.check_filtered_word(event, me.id):
                     try:
                         await event.delete()
