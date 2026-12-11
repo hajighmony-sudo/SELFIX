@@ -396,7 +396,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("🟢 همیشه آنلاین: .آنلاین روشن یا .آنلاین خاموش", reply_markup=back_to("menu_messaging"))
     elif data == "msg_action":
         await query.edit_message_text(
-            "⚡ **مدیریت اکشن‌ها**\\nیکی از گزینه‌ها را انتخاب کن؛ دستور مربوطه در سلف‌بات نمایش داده می‌شود.",
+            "⚡ **مدیریت اکشن‌ها**\nیکی از گزینه‌ها را انتخاب کن؛ دستور مربوطه در سلف‌بات نمایش داده می‌شود.",
             reply_markup=action_menu(),
             parse_mode="Markdown",
         )
@@ -411,7 +411,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             command = ".اکشن " + action_names.get(data, "off")
         await query.edit_message_text(
-            "دستور را در گفتگوی سلف‌بات ارسال کن:\\n" + command,
+            "دستور را در گفتگوی سلف‌بات ارسال کن:\n" + command,
             reply_markup=action_menu(),
         )
     elif data == "msg_textformat":
@@ -547,7 +547,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("🔍 جستجو در همین گفتگو: .جستجو عبارت\nگزارش فهرست‌های شخصی: .گزارش", reply_markup=back_to("menu_tools"))
     elif data == "tool_cheat":
         await query.edit_message_text(
-            "🎮 **بازی‌های تلگرام**\\n"
+            "🎮 **بازی‌های تلگرام**\n"
             "یکی از بازی‌ها را انتخاب کن. دستور فقط یک بار ارسال می‌شود و نتیجه را تلگرام به‌صورت تصادفی تعیین می‌کند.",
             reply_markup=cheat_menu(),
             parse_mode="Markdown",
@@ -563,9 +563,9 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         command = game_commands.get(data)
         if command:
             await query.edit_message_text(
-                "برای اجرای یک نوبت بازی، این دستور را در گفتگوی سلف‌بات بفرست:\\n"
+                "برای اجرای یک نوبت بازی، این دستور را در گفتگوی سلف‌بات بفرست:\n"
                 + command
-                + "\\nنتیجه تصادفی است و قابل انتخاب یا تضمین نیست.",
+                + "\nنتیجه تصادفی است و قابل انتخاب یا تضمین نیست.",
                 reply_markup=cheat_menu(),
             )
         else:
