@@ -8,7 +8,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from database.db import init_db
-from selfbot.client import run_selfbot
+from selfbot.extensions import run_selfbot
 from helper.login import login_manager
 from config.settings import settings
 from services.runtime_control import is_runtime_enabled
