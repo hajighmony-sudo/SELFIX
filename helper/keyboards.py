@@ -44,7 +44,6 @@ def profile_menu():
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
@@ -71,7 +70,6 @@ def messaging_menu():
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
@@ -105,7 +103,6 @@ def security_menu():
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
@@ -126,7 +123,6 @@ def group_menu():
 
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
@@ -143,7 +139,6 @@ def media_menu():
             _btn("🎥 تبدیل به ویدیو گرد", "media_videonote"),
         ],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
