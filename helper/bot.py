@@ -733,6 +733,62 @@ async def _direct_panel_callback(query, context, data: str):
         await query.edit_message_text("🛡 امنیت", reply_markup=security_menu())
         return
 
+    if data == "direct:menu:login_alert":
+        enabled = await _login_alert_status(owner_id)
+        rows = [
+            [button("روشن", "login_alert:on"), button("خاموش", "login_alert:off")],
+            [button("بازگشت", "back:security")],
+        ]
+        await query.edit_message_text(
+            "هشدار ورود جدید: " + ("روشن" if enabled else "خاموش") +
+            "\nاین گزینه فقط اعلان ورود جدید می‌دهد و ورود را مسدود نمی‌کند.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:contacts":
+        rows = [
+            [button("فهرست دوستان", "contacts:friends"), button("فهرست دشمنان", "contacts:enemies")],
+            [button("راهنمای ثبت برچسب", "contacts:help")],
+            [button("بازگشت", "back:security")],
+        ]
+        await query.edit_message_text(
+            "دوست و دشمن فقط برچسب شخصی هستند و هیچ اقدام خودکاری روی افراد انجام نمی‌دهند.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data.startswith("direct:contacts:"):
+        label = data.rsplit(":", 1)[1]
+        if label not in {"friends", "enemies"}:
+            await query.edit_message_text("گزینه نامعتبر است.")
+            return
+        text = await _contact_list_text(owner_id, "friend" if label == "friends" else "enemy")
+        await query.edit_message_text(
+            text,
+            reply_markup=_inline([[button("بازگشت", "menu:contacts")]]),
+        )
+        return
+
+    if data == "direct:contacts:help":
+        await query.edit_message_text(
+            "ثبت برچسب از طریق دستورهای هلپر:\n"
+            "/label friend USER_ID [نام]\n"
+            "/label enemy USER_ID [نام]\n"
+            "/labelremove USER_ID",
+            reply_markup=_inline([[button("بازگشت", "menu:contacts")]]),
+        )
+        return
+
+    if data.startswith("direct:login_alert:"):
+        value = data.rsplit(":", 1)[1]
+        if value not in {"on", "off"}:
+            await query.edit_message_text("گزینه نامعتبر است.")
+            return
+        await _set_login_alerts(owner_id, value == "on")
+        await _direct_panel_callback(query, context, "direct:menu:login_alert")
+        return
+
     if data == "direct:menu:online":
         s = await _user_settings(owner_id)
         enabled = bool(s and s.always_online)
@@ -1286,6 +1342,18 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "sec_block": "direct:menu:block",
         "sec_silence": "direct:menu:silence",
         "sec_locks": "direct:menu:locks",
+        "sec_antilogin": "direct:menu:login_alert",
+        "sec_friend": "direct:menu:contacts",
+        "panel_friends": "direct:contacts:friends",
+        "panel_enemies": "direct:contacts:enemies",
+        "media_dl_url": "direct:menu:media",
+        "media_videonote": "direct:menu:media",
+        "tool_translate": "direct:input:tool_translate",
+        "tool_calc": "direct:input:tool_calculate",
+        "tool_weather": "direct:input:tool_weather",
+        "tool_ping": "direct:tool:ping",
+        "tool_info": "direct:tool:info",
+        "tool_currency": "direct:tool:currency",
         "menu_group": "direct:menu:groups",
         "menu_media": "direct:menu:media",
         "menu_tools": "direct:menu:tools",
@@ -1316,6 +1384,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "menu:groups": "direct:menu:groups",
         "menu:media": "direct:menu:media",
         "menu:locks": "direct:menu:locks",
+        "menu:contacts": "direct:menu:contacts",
+        "login_alert:on": "direct:login_alert:on",
+        "login_alert:off": "direct:login_alert:off",
+        "contacts:friends": "direct:contacts:friends",
+        "contacts:enemies": "direct:contacts:enemies",
+        "contacts:help": "direct:contacts:help",
         "back:messaging": "menu_messaging",
         "back:security": "menu_security",
         "back:main": "back_main",
