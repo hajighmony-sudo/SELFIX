@@ -15,6 +15,9 @@ jobs:
       API_HASH: "0123456789abcdef0123456789abcdef"
       BOT_TOKEN: "123456:TEST_TOKEN"
       OWNER_ID: "123456789"
+      CLOUDFLARE_API_URL: https://selfix-cloud-api.b8z9mxe0ui2s.workers.dev
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_SYNC_INTERVAL_SECONDS: "60"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
