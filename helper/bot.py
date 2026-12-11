@@ -212,6 +212,57 @@ async def _login_alert_status(user_id: int) -> bool:
         return True if setting is None else bool(setting.enabled)
 
 
+async def _system_status_text(user_id: int) -> str:
+    """Build a truthful per-user health summary; never imply a process is online."""
+    lines = ["🩺 وضعیت کامل SELFIX", ""]
+
+    try:
+        async with AsyncSessionLocal() as session:
+            await session.execute(select(1))
+        lines.append("🟢 دیتابیس: قابل دسترس")
+    except Exception:
+        logger.exception("SELFiX database health check failed")
+        lines.append("🔴 دیتابیس: خطا در اتصال")
+
+    try:
+        stored_session = await login_manager.get_session(user_id)
+        lines.append("🟢 نشست حساب: ثبت‌شده و قابل بازیابی" if stored_session else "⚪ نشست حساب: متصل نشده")
+    except Exception:
+        logger.exception("Could not inspect user session state")
+        lines.append("🔴 نشست حساب: خواندن وضعیت ناموفق")
+
+    try:
+        enabled = await is_runtime_enabled(user_id)
+        lines.append("🟢 کنترل اجرای سلف: روشن" if enabled else "⏸ کنترل اجرای سلف: خاموش")
+    except Exception:
+        logger.exception("Could not inspect user runtime state")
+        lines.append("⚪ کنترل اجرای سلف: وضعیت نامشخص")
+
+    try:
+        ai_status = await AIService().status(user_id)
+        providers = "، ".join(ai_status.get("configured", [])) or "هیچ ارائه‌دهنده‌ای تنظیم نشده"
+        lines.append(f"🤖 هوش مصنوعی: {'روشن' if ai_status.get('enabled') else 'خاموش'} ({providers})")
+    except Exception:
+        logger.exception("Could not inspect AI configuration")
+        lines.append("⚪ هوش مصنوعی: وضعیت نامشخص")
+
+    if cloudflare_sync.enabled:
+        try:
+            cf = await cloudflare_sync.get_status()
+            lines.append("🟢 Cloudflare: heartbeat دریافت شده" if cf["connected"] else "⚪ Cloudflare: heartbeat فعال نیست")
+            lines.append(f"   آخرین دریافت: {cf['last_seen'] or 'نامشخص'} | نسخه: {cf['version']}")
+        except Exception:
+            logger.warning("Cloudflare status unavailable", exc_info=True)
+            lines.append("🔴 Cloudflare: سرویس تنظیم شده اما پاسخ نمی‌دهد")
+    else:
+        lines.append("⚪ Cloudflare: تنظیم نشده (اختیاری)")
+
+    media_ready = bool(settings.MEDIA_GO_URL and settings.MEDIA_GO_TOKEN)
+    lines.append("🟢 پردازشگر ویدیو Go: تنظیم شده" if media_ready else "⚪ پردازشگر ویدیو Go: تنظیم نشده؛ FFmpeg محلی ممکن است استفاده شود")
+    lines.extend(["", "نکته: «نشست ثبت‌شده» و «کنترل اجرا» به معنی آنلاین‌بودن لحظه‌ای فرایند سلف نیستند."]) 
+    return "\n".join(lines)
+
+
 # Access is granted per Telegram user ID. Only the configured owner can manage grants.
 _AUTHORIZED_USER_IDS = {int(settings.OWNER_ID)}
 
@@ -307,6 +358,11 @@ async def dashboard_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         runtime = "🟢 سلف این حساب روشن است." if enabled else "⏸ سلف این حساب خاموش است."
         return await message.reply_text(
             connection + "\n" + runtime,
+            reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
+        )
+    if value == "🩺 وضعیت کامل سیستم":
+        return await message.reply_text(
+            await _system_status_text(user.id),
             reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
         )
     if value == "📚 راهنما":
@@ -1784,6 +1840,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if not _is_owner(query.from_user.id):
         await query.edit_message_text("⛔️ دسترسی ندارید.")
+        return
+    if data == "system_status":
+        await query.edit_message_text(
+            await _system_status_text(query.from_user.id),
+            reply_markup=back_main(),
+        )
         return
     if data == "cloudflare_status":
         if not cloudflare_sync.enabled:
