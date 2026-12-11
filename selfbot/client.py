@@ -19,6 +19,7 @@ from services.media import MediaService
 from services.tools import ToolsService
 from services.utility import UtilityService, parse_duration
 from services.ai import AIService, SPECIALISTS
+from services.text_tools import decode_base64, encode_base64, pretty_json, sha256_text, text_statistics
 
 logger = logging.getLogger(__name__)
 
@@ -657,6 +658,54 @@ class SelfBot:
             city = event.pattern_match.group(1).strip()
             await self.tools.weather(event, city)
 
+
+        # ---- ابزارهای متن (محلی و بدون ذخیره‌سازی ورودی) ----
+        @c.on(self.cmd(r"^(?:\\.?base64|\\.?بیس64)\\s+(encode|decode|رمزگذاری|رمزگشایی)\\s+(.+)$"))
+        async def base64_cmd(event):
+            mode, value = event.pattern_match.group(1).lower(), event.pattern_match.group(2)
+            try:
+                result = encode_base64(value) if mode in {"encode", "رمزگذاری"} else decode_base64(value)
+                await event.edit(result, parse_mode=None)
+            except ValueError as exc:
+                await event.edit("❌ " + str(exc), parse_mode=None)
+
+        @c.on(self.cmd(r"^(?:\\.?هش|\\.?hash)\\s+(.+)$"))
+        async def hash_cmd(event):
+            try:
+                digest = sha256_text(event.pattern_match.group(1))
+                await event.edit("SHA-256:\\n" + digest, parse_mode=None)
+            except ValueError as exc:
+                await event.edit("❌ " + str(exc), parse_mode=None)
+
+        @c.on(self.cmd(r"^(?:\\.?آمار متن|\\.?textstats)(?:\\s+(.+))?$"))
+        async def text_stats_cmd(event):
+            value = event.pattern_match.group(1)
+            if not value and event.is_reply:
+                reply = await event.get_reply_message()
+                value = (reply.raw_text or "") if reply else ""
+            try:
+                stats = text_statistics(value or "")
+                await event.edit(
+                    "📊 آمار متن\\n"
+                    f"نویسه‌ها: {stats['characters']}\\n"
+                    f"بدون فاصله: {stats['characters_without_spaces']}\\n"
+                    f"کلمه‌ها: {stats['words']}\\n"
+                    f"خطوط: {stats['lines']}",
+                    parse_mode=None,
+                )
+            except ValueError as exc:
+                await event.edit("❌ " + str(exc), parse_mode=None)
+
+        @c.on(self.cmd(r"^(?:\\.?json|\\.?جیسون)(?:\\s+(.+))?$"))
+        async def json_format_cmd(event):
+            value = event.pattern_match.group(1)
+            if not value and event.is_reply:
+                reply = await event.get_reply_message()
+                value = (reply.raw_text or "") if reply else ""
+            try:
+                await event.edit(pretty_json(value or ""), parse_mode=None)
+            except ValueError as exc:
+                await event.edit("❌ " + str(exc), parse_mode=None)
 
         # ---- ابزارهای تکمیلی برگرفته از TelegramSelf ----
         @c.on(self.cmd(r"^(?:\.?تاریخ|\.?tarikh)$"))
