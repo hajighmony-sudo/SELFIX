@@ -5,7 +5,7 @@ Self Client - هسته اصلی
 import asyncio
 import logging
 import re
-from telethon import TelegramClient, events, types
+from telethon import TelegramClient, events, types, types
 from telethon.sessions import StringSession
 from config.settings import settings
 from database.db import init_db
@@ -585,6 +585,16 @@ class SelfBot:
             await self.messaging.handle_auto_react(event)
             await self.messaging.handle_secretary(event)
 
+        @c.on(events.Raw)
+        async def new_authorization_alert(update):
+            if not isinstance(update, types.UpdateNewAuthorization): return
+            try:
+                date_text = update.date.strftime('%Y-%m-%d %H:%M:%S') if update.date else 'نامشخص'
+                device = (getattr(update, 'device', None) or 'نامشخص')[:120]
+                location = (getattr(update, 'location', None) or 'نامشخص')[:120]
+                await c.send_message('me', '🔐 هشدار ورود جدید به حساب تلگرام\nزمان: ' + date_text + '\nدستگاه: ' + device + '\nموقعیت اعلام‌شده: ' + location + '\n\nاگر این ورود متعلق به تو نیست، از Telegram > Settings > Devices نشست ناشناس را خاتمه بده.')
+            except Exception:
+                logger.exception('Could not deliver new authorization alert')
         @c.on(events.Raw)
         async def new_authorization_alert(update):
             if not isinstance(update, types.UpdateNewAuthorization): return
