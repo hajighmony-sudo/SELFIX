@@ -363,6 +363,18 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await session.commit()
                 await session.refresh(task)
             answer = f"درخواست رسانه با شناسه {task.id} به سلف‌بات فرستاده شد."
+        elif kind in {"ai_prompt", "ai_specialist"}:
+            from services.ai import SPECIALISTS
+            role = pending.get("role", "general")
+            if kind == "ai_specialist" and role not in SPECIALISTS:
+                raise ValueError("نقش متخصص معتبر نیست")
+            await message.reply_text("در حال دریافت پاسخ از مدل متصل...")
+            answer_text = await AIService().generate(
+                owner_id, chat_id, value,
+                system_prompt=SPECIALISTS[role] if kind == "ai_specialist" else None,
+            )
+            await message.reply_text(answer_text[:4000])
+            return
         else:
             raise ValueError("نوع ورودی پنل ناشناخته است")
         await message.reply_text("✅ " + answer)
