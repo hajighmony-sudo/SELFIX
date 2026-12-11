@@ -112,11 +112,9 @@ async def translate_text(text: str, dest: str = "fa") -> str:
 
     timeout = aiohttp.ClientTimeout(total=12, connect=5)
     url = (
-        "https://translate.googleapis.com/v1?client=gtx&sl=auto&tl="
+        "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="
         + dest + "&dt=t&q=" + urllib.parse.quote(text)
     )
-    # The public translate endpoint uses the /translate_a/single path.
-    url = url.replace("https://translate.googleapis.com/v1?", "https://translate.googleapis.com/translate_a/single?")
     async with aiohttp.ClientSession(timeout=timeout) as session:
         async with session.get(url) as response:
             if response.status != 200:
@@ -246,7 +244,7 @@ class ToolsService:
     async def translate(self, event, text: str, dest: str = "fa"):
         try:
             translated = await translate_text(text, dest)
-            await event.reply(f"🌐 ترجمه:\\n{translated}")
+            await event.reply(f"🌐 ترجمه:\n{translated}")
         except Exception as exc:
             logger.warning("Translation failed: %s", type(exc).__name__)
             await event.reply("❌ ترجمه انجام نشد: " + str(exc)[:180])
