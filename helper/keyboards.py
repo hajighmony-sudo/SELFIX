@@ -22,6 +22,7 @@ def main_menu():
         [_btn("🤖 هوش مصنوعی AI", "menu_ai")],
         [_btn("🧠 متخصص", "menu_specialist")],
         [_btn("🔌 اتصال حساب / وضعیت نشست", "self_status")],
+        [_btn("📱 دستگاه‌های فعال", "self_devices")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
