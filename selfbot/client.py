@@ -17,6 +17,7 @@ from services.security import SecurityService
 from services.groups import GroupsService
 from services.media import MediaService
 from services.tools import ToolsService
+from services.ai import AIService, SPECIALISTS
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class SelfBot:
         self.groups = GroupsService(self.client)
         self.media = MediaService(self.client)
         self.tools = ToolsService(self.client)
+        self.ai = AIService()
 
     def cmd(self, pattern: str):
         return events.NewMessage(outgoing=True, pattern=re.compile(pattern, re.S | re.I))
@@ -536,6 +538,82 @@ class SelfBot:
         @c.on(self.cmd(r"^(?:\.?ویدیو ?گرد|\.?videonote|\.?round)$"))
         async def videonote_cmd(event):
             await self.media.send_as_video_note(event)
+
+        # ---- هوش مصنوعی اختیاری ----
+        @c.on(self.cmd(r"^(?:\\.?هوش|\\.?ai)(?:\\s+(.+))?$"))
+        async def ai_command(event):
+            me = await c.get_me()
+            argument = (event.pattern_match.group(1) or "").strip()
+            if argument in {"روشن", "on"}:
+                await self.ai.set_enabled(me.id, True)
+                return await event.edit("🤖 هوش مصنوعی روشن شد.")
+            if argument in {"خاموش", "off"}:
+                await self.ai.set_enabled(me.id, False)
+                return await event.edit("🤖 هوش مصنوعی خاموش شد.")
+            if argument in {"وضعیت", "status"}:
+                status = await self.ai.status(me.id)
+                configured = "، ".join(status["configured"]) or "هیچ‌کدام"
+                return await event.edit(
+                    f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\\n"
+                    f"مدل فعال: {status['active_provider'] or 'تنظیم نشده'}\\n"
+                    f"مدل‌های متصل: {configured}"
+                )
+            if argument in {"پاکسازی", "clear"}:
+                await self.ai.clear_history(me.id, event.chat_id)
+                return await event.edit("🧹 تاریخچه هوش مصنوعی این گفتگو پاک شد.")
+            if argument.startswith("مدل ") or argument.startswith("model "):
+                provider = argument.split(maxsplit=1)[1]
+                try:
+                    await self.ai.set_active_provider(me.id, provider)
+                    return await event.edit("✅ مدل فعال هوش مصنوعی تغییر کرد.")
+                except Exception as exc:
+                    return await event.edit("❌ " + str(exc)[:220])
+            prompt = argument
+            if not prompt and event.is_reply:
+                reply = await event.get_reply_message()
+                prompt = (reply.raw_text or "").strip() if reply else ""
+            if not prompt:
+                return await event.edit(
+                    "برای پرسش بنویس: .هوش متن درخواست\\n"
+                    "دستورات: .هوش وضعیت | .هوش مدل gemini | .هوش پاکسازی | .هوش خاموش"
+                )
+            try:
+                await event.edit("🤖 در حال دریافت پاسخ...")
+                answer = await self.ai.generate(me.id, event.chat_id, prompt)
+                await event.edit(answer[:4000])
+            except Exception as exc:
+                await event.edit("❌ پاسخ هوش مصنوعی دریافت نشد: " + str(exc)[:260])
+
+        @c.on(self.cmd(r"^(?:\\.?متخصص)(?:\\s+(برنامه‌نویسی|برنامه نویسی|کدنویسی|نویسندگی|ترجمه|آموزشی|عمومی|programming|writing|translation|study|general)\\s+(.+))?$"))
+        async def specialist_command(event):
+            role_value = event.pattern_match.group(1)
+            prompt = event.pattern_match.group(2)
+            if not role_value or not prompt:
+                return await event.edit(
+                    "🧠 متخصص‌ها:\\n"
+                    ".متخصص برنامه‌نویسی درخواستت\\n"
+                    ".متخصص نویسندگی موضوعت\\n"
+                    ".متخصص ترجمه متن و زبان مقصد\\n"
+                    ".متخصص آموزشی سوالت\\n"
+                    ".متخصص عمومی درخواستت"
+                )
+            role_map = {
+                "برنامه‌نویسی": "programming", "برنامه نویسی": "programming",
+                "کدنویسی": "programming", "نویسندگی": "writing",
+                "ترجمه": "translation", "آموزشی": "study", "عمومی": "general",
+            }
+            role = role_map.get(role_value, role_value)
+            try:
+                await event.edit("🧠 متخصص در حال بررسی درخواست...")
+                answer = await self.ai.generate(
+                    (await c.get_me()).id,
+                    event.chat_id,
+                    prompt,
+                    system_prompt=SPECIALISTS[role],
+                )
+                await event.edit(answer[:4000])
+            except Exception as exc:
+                await event.edit("❌ متخصص اجرا نشد: " + str(exc)[:260])
 
         # ---- ابزار ----
         @c.on(self.cmd(r"^(?:\.?آیدی|\.?id|\.?info)$"))
