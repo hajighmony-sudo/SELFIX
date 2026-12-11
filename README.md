@@ -49,6 +49,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 - `.هوش وضعیت`: وضعیت اتصال
 - `.هوش مدل gemini|chatgpt|deepseek|grok`: تغییر مدل فعال
 - `.هوش پاکسازی`: پاک‌کردن تاریخچه همین گفتگو
+- `.هوش حذف کلید gemini|chatgpt|deepseek|grok`: حذف کلید ذخیره‌شده همان سرویس
 - `.هوش خاموش` / `.هوش روشن`: کنترل قابلیت
 - `.متخصص برنامه‌نویسی درخواست`
 - `.متخصص نویسندگی موضوع`
