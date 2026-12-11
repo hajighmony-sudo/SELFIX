@@ -7,6 +7,7 @@ import math
 import operator
 import time
 import logging
+import re
 from telethon import TelegramClient
 from telethon.tl.types import InputMediaDice
 
@@ -97,6 +98,100 @@ def weather_description(code):
         return "وضعیت نامشخص"
 
 
+async def translate_text(text: str, dest: str = "fa") -> str:
+    """Translate bounded plain text using the Google public translate endpoint."""
+    import urllib.parse
+    import aiohttp
+
+    text = (text or "").strip()
+    dest = (dest or "").strip().lower()
+    if not text or len(text) > 5000:
+        raise ValueError("متن ترجمه باید بین ۱ تا ۵۰۰۰ نویسه باشد.")
+    if not re.fullmatch(r"[a-z]{2,3}", dest):
+        raise ValueError("کد زبان مقصد معتبر نیست؛ نمونه: en، fa، fr.")
+
+    timeout = aiohttp.ClientTimeout(total=12, connect=5)
+    url = (
+        "https://translate.googleapis.com/v1?client=gtx&sl=auto&tl="
+        + dest + "&dt=t&q=" + urllib.parse.quote(text)
+    )
+    # The public translate endpoint uses the /translate_a/single path.
+    url = url.replace("https://translate.googleapis.com/v1?", "https://translate.googleapis.com/translate_a/single?")
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.get(url) as response:
+            if response.status != 200:
+                raise RuntimeError("سرویس ترجمه موقتاً پاسخ‌گو نیست.")
+            data = await response.json(content_type=None)
+    if not isinstance(data, list) or not data or not isinstance(data[0], list):
+        raise RuntimeError("پاسخ سرویس ترجمه قابل‌خواندن نیست.")
+    translated = "".join(
+        segment[0] for segment in data[0]
+        if isinstance(segment, list) and segment and isinstance(segment[0], str)
+    ).strip()
+    if not translated:
+        raise RuntimeError("ترجمه‌ای از سرویس دریافت نشد.")
+    return translated[:3500]
+
+
+async def current_weather_text(city: str) -> str:
+    """Return current weather for a named city; no forecast is implied."""
+    import aiohttp
+
+    city = (city or "").strip()
+    if not city or len(city) > 80 or any(ord(char) < 32 for char in city):
+        raise ValueError("نام شهر باید بین ۱ تا ۸۰ نویسه باشد.")
+
+    timeout = aiohttp.ClientTimeout(total=12, connect=5)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": city, "count": 1, "language": "fa", "format": "json"},
+        ) as response:
+            if response.status != 200:
+                raise RuntimeError("سرویس مکان‌یابی موقتاً در دسترس نیست.")
+            locations = (await response.json()).get("results") or []
+
+        if not locations:
+            raise ValueError("شهری با این نام پیدا نشد.")
+
+        place = locations[0]
+        latitude, longitude = place.get("latitude"), place.get("longitude")
+        if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
+            raise RuntimeError("مختصات شهر معتبر نیست.")
+
+        async with session.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": latitude,
+                "longitude": longitude,
+                "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+                "timezone": "auto",
+            },
+        ) as response:
+            if response.status != 200:
+                raise RuntimeError("دریافت وضعیت هوا ناموفق بود.")
+            data = await response.json()
+
+    current = data.get("current") or {}
+    temperature = current.get("temperature_2m")
+    if temperature is None:
+        raise RuntimeError("اطلاعات فعلی هوا کامل نیست.")
+    place_name = place.get("name") or city
+    country = place.get("country") or ""
+    label = f"{place_name}، {country}" if country else place_name
+    return (
+        f"🌦 وضعیت هوای {label}\n\n"
+        f"وضعیت: {weather_description(current.get('weather_code'))}\n"
+        f"دما: {temperature}°C\n"
+        f"دمای احساسی: {current.get('apparent_temperature', '—')}°C\n"
+        f"رطوبت: {current.get('relative_humidity_2m', '—')}%\n"
+        f"سرعت باد: {current.get('wind_speed_10m', '—')} km/h\n"
+        f"بارش: {current.get('precipitation', '—')} mm\n"
+        f"زمان محلی گزارش: {current.get('time', 'نامشخص')}\n"
+        "منبع: Open-Meteo؛ وضعیت فعلی است، نه پیش‌بینی چندروزه."
+    )
+
+
 class ToolsService:
     def __init__(self, client: TelegramClient):
         self.client = client
@@ -150,16 +245,11 @@ class ToolsService:
 
     async def translate(self, event, text: str, dest: str = "fa"):
         try:
-            import urllib.parse
-            import aiohttp
-            url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={dest}&dt=t&q={urllib.parse.quote(text)}"
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url) as resp:
-                    data = await resp.json()
-                    translated = "".join([d[0] for d in data[0] if d[0]])
-                    await event.reply(f"🌐 **ترجمه:**\n{translated}")
-        except Exception as e:
-            await event.reply(f"❌ خطای ترجمه: {e}")
+            translated = await translate_text(text, dest)
+            await event.reply(f"🌐 ترجمه:\\n{translated}")
+        except Exception as exc:
+            logger.warning("Translation failed: %s", type(exc).__name__)
+            await event.reply("❌ ترجمه انجام نشد: " + str(exc)[:180])
 
     async def currency(self, event):
         """Never present hard-coded sample prices as live market data.
@@ -178,76 +268,10 @@ class ToolsService:
 
 
     async def weather(self, event, city: str):
-        """Fetch current conditions for a city using the fixed Open-Meteo endpoints."""
-        import aiohttp
-
-        city = (city or "").strip()
-        if not city or len(city) > 80 or any(ord(char) < 32 for char in city):
-            return await event.edit("❌ نام شهر باید بین ۱ تا ۸۰ نویسه باشد.")
-
-        timeout = aiohttp.ClientTimeout(total=12, connect=5)
+        """Show current weather for a city using Open-Meteo."""
         try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.get(
-                    "https://geocoding-api.open-meteo.com/v1/search",
-                    params={"name": city, "count": 1, "language": "fa", "format": "json"},
-                ) as response:
-                    if response.status != 200:
-                        return await event.edit("❌ سرویس مکان‌یابی موقتاً در دسترس نیست.")
-                    locations = (await response.json()).get("results") or []
-
-                if not locations:
-                    return await event.edit("❌ شهری با این نام پیدا نشد.")
-
-                place = locations[0]
-                latitude, longitude = place.get("latitude"), place.get("longitude")
-                if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
-                    return await event.edit("❌ مختصات شهر معتبر نیست.")
-
-                async with session.get(
-                    "https://api.open-meteo.com/v1/forecast",
-                    params={
-                        "latitude": latitude,
-                        "longitude": longitude,
-                        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
-                        "timezone": "auto",
-                    },
-                ) as response:
-                    if response.status != 200:
-                        return await event.edit("❌ دریافت وضعیت هوا ناموفق بود.")
-                    data = await response.json()
-
-            current = data.get("current") or {}
-            temperature = current.get("temperature_2m")
-            if temperature is None:
-                return await event.edit("❌ اطلاعات فعلی هوا کامل نیست.")
-
-            place_name = place.get("name") or city
-            country = place.get("country") or ""
-            label = f"{place_name}، {country}" if country else place_name
-            apparent = current.get("apparent_temperature", "—")
-            humidity = current.get("relative_humidity_2m", "—")
-            wind = current.get("wind_speed_10m", "—")
-            precipitation = current.get("precipitation", "—")
-            description = weather_description(current.get("weather_code"))
-            observed = current.get("time", "")
-            message = (
-                f"🌦 **وضعیت هوای {label}**\n\n"
-                f"• وضعیت: {description}\n"
-                f"• دما: {temperature}°C\n"
-                f"• دمای احساسی: {apparent}°C\n"
-                f"• رطوبت: {humidity}%\n"
-                f"• سرعت باد: {wind} km/h\n"
-                f"• بارش: {precipitation} mm\n"
-                f"\n🕒 زمان محلی گزارش: {observed or 'نامشخص'}\n"
-                "_منبع: Open-Meteo؛ داده‌ها ممکن است با تأخیر به‌روزرسانی شوند._"
-            )
-            await event.edit(message, parse_mode="md")
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            await event.edit("❌ ارتباط با سرویس آب‌وهوا برقرار نشد؛ کمی بعد دوباره امتحان کن.")
-        except (ValueError, TypeError, KeyError):
-            logger.exception("Invalid weather response for city %r", city)
-            await event.edit("❌ پاسخ سرویس آب‌وهوا قابل پردازش نبود.")
-        except Exception:
-            logger.exception("Weather lookup failed for city %r", city)
-            await event.edit("❌ دریافت آب‌وهوا با خطای غیرمنتظره روبه‌رو شد.")
+            message = await current_weather_text(city)
+            await event.edit(message, parse_mode=None)
+        except Exception as exc:
+            logger.warning("Weather lookup failed: %s", type(exc).__name__)
+            await event.edit("❌ دریافت آب‌وهوا انجام نشد: " + str(exc)[:180])
