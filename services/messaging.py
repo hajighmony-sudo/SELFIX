@@ -85,6 +85,29 @@ class MessagingService:
             await session.execute(delete(AutoReply).where(AutoReply.user_id == user_id))
             await session.commit()
 
+    async def set_auto_replies_enabled(self, user_id: int, enabled: bool):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
+            for item in result.scalars().all():
+                item.enabled = enabled
+            await session.commit()
+
+    async def set_auto_reply_match(self, user_id: int, match_type: str):
+        if match_type not in {"contains", "exact", "startswith"}:
+            raise ValueError("Invalid match type")
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
+            for item in result.scalars().all():
+                item.match_type = match_type
+            await session.commit()
+
+    async def delete_auto_reply_by_keyword(self, user_id: int, keyword: str):
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReply).where(
+                AutoReply.user_id == user_id, AutoReply.keyword == keyword
+            ))
+            await session.commit()
+
     async def handle_auto_reply(self, event):
         if event.out:
             return
@@ -150,17 +173,30 @@ class MessagingService:
             await session.execute(delete(AutoReact).where(AutoReact.id == react_id, AutoReact.user_id == user_id))
             await session.commit()
 
+    async def clear_reacts(self, user_id: int):
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReact).where(AutoReact.user_id == user_id))
+            await session.commit()
+
+    async def set_reacts_enabled(self, user_id: int, enabled: bool):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReact).where(AutoReact.user_id == user_id))
+            for item in result.scalars().all():
+                item.enabled = enabled
+            await session.commit()
+
     async def handle_auto_react(self, event):
         if event.out:
             return
         me = await self.client.get_me()
         reacts = await self.list_reacts(me.id)
-        if reacts:
-            emoji = random.choice([r.emoji for r in reacts if r.enabled])
-            try:
-                await event.message.react(emoji)
-            except Exception:
-                pass
+        enabled = [item.emoji for item in reacts if item.enabled]
+        if not enabled:
+            return
+        try:
+            await event.message.react(random.choice(enabled))
+        except Exception as exc:
+            logger.debug("Auto reaction failed: %s", exc)
 
     # ---------- Fake Actions ----------
     async def set_action(self, user_id: int, action_type: str):
