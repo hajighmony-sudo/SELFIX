@@ -493,7 +493,7 @@ class SelfBot:
             except Exception as exc:
                 await event.edit('جستجو انجام نشد: ' + str(exc)[:120])
 
-        @c.on(self.cmd(r'^\\.?گزارش'))
+        @c.on(self.cmd(r'^\.?گزارش'))
         async def report_cmd(event):
             if event.raw_text.strip().lstrip('.') != 'گزارش': return
             me = await c.get_me()
