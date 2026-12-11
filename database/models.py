@@ -261,3 +261,13 @@ class SelfbotTask(Base):
     result = Column(Text, nullable=True)
     created_at = Column(DateTime, default=func.now(), index=True)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class RuntimeControl(Base):
+    """Singleton switch shared by the helper bot and selfbot processes."""
+
+    __tablename__ = "runtime_control"
+
+    id = Column(Integer, primary_key=True, default=1)
+    enabled = Column(Boolean, default=True, nullable=False)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
