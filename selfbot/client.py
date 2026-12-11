@@ -276,13 +276,13 @@ class SelfBot:
             await self.messaging.set_always_online(me.id, en)
             await event.edit(f"✅ آنلاین {'روشن' if en else 'خاموش'}")
 
-        @c.on(self.cmd(r"^(?:\.?اکشن|\.?action)\s+(\S+)$"))
+        @c.on(self.cmd(r"^(?:\.?اکشن|\.?action)\s+(تایپ|ویس|گرد|ویدیوگرد|عکس|ویدیو|سند|استیکر|بازی|خاموش|typing|voice|round|photo|video|doc|sticker|game|off)$"))
         async def action_cmd(event):
             me = await c.get_me()
             act = event.pattern_match.group(1)
-            mapping = {"تایپ": "typing", "ویس": "record_voice", "گرد": "record_round",
+            mapping = {"تایپ": "typing", "ویس": "record_voice", "گرد": "record_round", "ویدیوگرد": "record_round",
                        "عکس": "upload_photo", "ویدیو": "upload_video", "سند": "upload_document",
-                       "استیکر": "choose_sticker", "بازی": "game", "خاموش": "none"}
+                       "استیکر": "choose_sticker", "بازی": "game", "خاموش": "none", "off": "none"}
             await self.messaging.set_action(me.id, mapping.get(act, act))
             await event.edit(f"✅ اکشن: `{act}`")
 
@@ -854,13 +854,13 @@ class SelfBot:
             )
 
         # ---- قالب‌بندی پیام‌های خروجی ----
-        @c.on(self.cmd(r"^(?:\.?فرمت|\.?format)\s+(بولد|ایتالیک|زیرخط|خطخورده|مونو|اسپویلر|عادی|bold|italic|underline|strike|code|spoiler|normal)$"))
+        @c.on(self.cmd(r"^(?:\.?فرمت|\.?format)\s+(بولد|ایتالیک|زیرخط|خطخورده|مونو|کد|اسپویلر|عادی|bold|italic|underline|strike|code|spoiler|normal)$"))
         async def text_format_cmd(event):
             me = await c.get_me()
             requested = event.pattern_match.group(1).lower()
             mapping = {
                 "بولد": "bold", "ایتالیک": "italic", "زیرخط": "underline",
-                "خطخورده": "strike", "مونو": "code", "اسپویلر": "spoiler",
+                "خطخورده": "strike", "مونو": "code", "کد": "code", "اسپویلر": "spoiler",
                 "عادی": "normal",
             }
             fmt = mapping.get(requested, requested)
