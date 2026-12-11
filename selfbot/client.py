@@ -56,11 +56,28 @@ class SelfBot:
         # ---- پنل ----
         @c.on(self.cmd(r"^(?:\.?پنل|\.?panel)$"))
         async def panel_handler(event):
-            await event.edit(
-                "🎛 **پنل سلف**\n\n"
-                "از ربات هلپر: /start یا /panel\n"
-                "لیست دستورات: فایل COMMANDS.md"
-            )
+            """Send the actual helper inline panel into the current chat."""
+            helper_username = (settings.HELPER_USERNAME or "").strip().lstrip("@")
+            if not helper_username:
+                return await event.edit(
+                    "⚠️ نام کاربری هلپر تنظیم نشده است. مقدار HELPER_USERNAME را در محیط اجرا وارد کن."
+                )
+            try:
+                results = await c.inline_query(helper_username, "/panel")
+                if not results:
+                    return await event.edit(
+                        "⚠️ پنل Inline دریافت نشد. Inline Mode ربات هلپر را در BotFather فعال کن و دوباره تلاش کن."
+                    )
+                await results[0].click(event.chat_id)
+                try:
+                    await event.delete()
+                except Exception:
+                    logger.debug("Could not remove panel trigger message", exc_info=True)
+            except Exception:
+                logger.exception("Could not open helper inline panel")
+                await event.edit(
+                    "❌ ارسال پنل انجام نشد. اتصال هلپر، Inline Mode و HELPER_USERNAME را بررسی کن."
+                )
 
         # ---- پروفایل ----
         @c.on(self.cmd(r"^(?:\.?کپی پروفایل|\.?copy)(?:\s+(.+))?$"))
