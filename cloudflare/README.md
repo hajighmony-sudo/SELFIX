@@ -34,3 +34,7 @@ Cloudflare Worker می‌تواند ربات مبتنی بر Bot API را با W
 Worker از همان D1 با نام `selfix-cloud-db` استفاده می‌کند و شناسه Updateهای پردازش‌شده و انتخاب ارائه‌دهنده AI را نگه می‌دارد. توکن ربات و Secret وب‌هوک فقط در Secretهای Worker ذخیره می‌شوند، نه در کد مخزن.
 
 محدودیت‌های پلن رایگان Cloudflare شامل سقف درخواست Worker و عملیات D1 است؛ عبور از سقف می‌تواند پردازش را تا بازنشانی سهمیه متوقف کند. GitHub Actions برای CI/CD و استقرار است، نه میزبانی دائمی Python.
+
+
+## جلوگیری از تداخل Webhook و Polling
+Webhook این Worker و اجرای Python با long polling دو روش جایگزین برای دریافت Updateهای یک Bot Token هستند؛ آن‌ها را هم‌زمان فعال نکن. اگر نسخه Edge را deploy می‌کنی، همان توکن نباید هم‌زمان در run_helper.py با polling اجرا شود. برای نسخه کامل شامل Self Runtime، از مسیر Python + میزبان دائمی استفاده کن و Webhook Worker را برای همان توکن ثبت نکن. همچنین این Worker Edge فقط قابلیت‌های پیاده‌سازی‌شده در فایل worker.js را ارائه می‌دهد و جایگزین همه handlerهای Python نیست.
