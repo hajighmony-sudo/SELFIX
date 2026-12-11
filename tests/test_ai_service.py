@@ -25,9 +25,9 @@ class AIProviderTests(unittest.TestCase):
     def test_missing_encryption_key_fails_closed(self):
         # The integration must never persist an API key in plaintext.
         from unittest.mock import patch
-        from config import settings as settings_module
+        from config import settings as settings_object
 
-        with patch.object(settings_module.settings, "AI_ENCRYPTION_KEY", None):
+        with patch.object(settings_object, "AI_ENCRYPTION_KEY", None):
             with self.assertRaises(AIConfigurationError):
                 AIService()._cipher()
 
