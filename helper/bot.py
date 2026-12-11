@@ -921,6 +921,19 @@ async def _direct_panel_callback(query, context, data: str):
         _, _, _, chat_text, field, enabled_text = data.split(":")
         chat_id = int(chat_text)
         enabled = enabled_text == "on"
+        if field == "force_join" and enabled:
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(GroupSettings).where(
+                    GroupSettings.user_id == owner_id, GroupSettings.chat_id == chat_id
+                ))
+                group = result.scalar_one_or_none()
+            if not group or not group.force_join_channel:
+                await _ask_panel_input(
+                    query, context, "group_join_channel",
+                    "برای فعال‌کردن عضویت اجباری، ابتدا یوزرنیم عمومی کانال را بفرست؛ نمونه: @my_channel",
+                    chat_id=chat_id,
+                )
+                return
         await _set_group_flag(owner_id, chat_id, field, enabled)
         await _direct_panel_callback(query, context, "direct:group:open:" + str(chat_id))
         return
