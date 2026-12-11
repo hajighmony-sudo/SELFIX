@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: 926bacc8cbe0b043a37da1b9c81722e3
+      D1_DATABASE_ID: 311872aa-da09-4472-bfa3-97823aa021bb
       WORKER_NAME: selfix-telegram-bot
       WORKER_URL: https://selfix-telegram-bot.b8z9mxe0ui2s.workers.dev
     steps:
@@ -47,11 +48,19 @@ jobs:
       - name: Check Worker syntax
         run: node --check cloudflare/telegram/worker.js
 
-      - name: Apply D1 schema
+      - name: Apply D1 schema through Cloudflare API
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          npx --yes wrangler@4 d1 execute selfix-cloud-db --remote --file=cloudflare/telegram/schema.sql --config=cloudflare/telegram/wrangler.toml
+          set -euo pipefail
+          SQL="$(cat cloudflare/telegram/schema.sql)"
+          BODY="$(jq -n --arg sql "$SQL" '{sql: $sql}')"
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$BODY")"
+          echo "$RESPONSE" | jq -e '.success == true' >/dev/null
 
       - name: Deploy Worker
         env:
