@@ -1672,16 +1672,31 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "profile_clock":
         await query.edit_message_text("⏰ **ساعت زنده**", reply_markup=clock_menu(), parse_mode="Markdown")
     elif data.startswith("clock_"):
-        msgs = {
+        commands = {
             "on_name": ".ساعت روشن اسم",
             "on_bio": ".ساعت روشن بیو",
             "on_both": ".ساعت روشن هر دو",
             "off": ".ساعت خاموش",
         }
-        await query.edit_message_text(
-            "این دستور را در گفتگوی سلف‌بات ارسال کن:\n" + msgs.get(data.replace("clock_", ""), ".ساعت وضعیت"),
-            reply_markup=clock_menu(),
-        )
+        command = commands.get(data.removeprefix("clock_"))
+        if not command:
+            await query.edit_message_text("گزینه ساعت ناشناخته است.", reply_markup=clock_menu())
+            return
+        try:
+            task_id = await _enqueue_selfbot_task(
+                query.from_user.id, query.from_user.id, "selfbot_command",
+                {"command": command},
+            )
+            await query.edit_message_text(
+                f"⏰ درخواست ثبت شد (شناسه کار: {task_id}).\n"
+                "سلف‌بات پس از دریافت فرمان، ساعت را در نام یا بیو تنظیم می‌کند.",
+                reply_markup=clock_menu(),
+            )
+        except Exception as exc:
+            await query.edit_message_text(
+                "❌ ثبت درخواست انجام نشد: " + str(exc)[:160],
+                reply_markup=clock_menu(),
+            )
     elif data == "profile_name":
         await query.edit_message_text("✏️ دستور را در سلف‌بات بفرست:\n.اسم نام جدید", reply_markup=back_to("menu_profile"))
     elif data == "profile_bio":
