@@ -212,8 +212,18 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "برای حفظ حریم خصوصی، پایش مخفیانه افراد پیاده‌سازی نمی‌شود.",
             reply_markup=back_to("menu_security"),
         )
-    elif data in {"sec_antilogin", "sec_friend"}:
-        await query.edit_message_text("🚧 این بخش هنوز پیاده‌سازی و به سرویس اجرایی متصل نشده است.", reply_markup=back_to("menu_security"))
+    elif data == "sec_friend":
+        await query.edit_message_text(
+            "🤝 فهرست شخصی دوست و دشمن\n"
+            "ریپلای + .دوست یا .دشمن\n"
+            "فهرست: .لیست دوست / .لیست دشمن\n"
+            "حذف: ریپلای + .حذف برچسب\n"
+            "پاکسازی: .پاکسازی دوست / .پاکسازی دشمن\n"
+            "این برچسب‌ها خودکار بلاک یا محدودیت اعمال نمی‌کنند.",
+            reply_markup=back_to("menu_security"),
+        )
+    elif data == "sec_antilogin":
+        await query.edit_message_text("🔐 هشدار ورود جدید به Saved Messages ارسال می‌شود. این قابلیت ورود را مسدود نمی‌کند. نشست‌ها را از Telegram > Settings > Devices مدیریت کن.", reply_markup=back_to("menu_security"))
 
     elif data == "menu_group":
         await query.edit_message_text("👥 **گروه**", reply_markup=group_menu(), parse_mode="Markdown")
@@ -254,6 +264,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("⬇️ لینک‌دار: .دانلود https://...\nاز روی ریپلای: روی رسانه ریپلای کن و .دانلود را بفرست.", reply_markup=back_to("menu_media"))
     elif data == "media_videonote":
         await query.edit_message_text("🎥 روی ویدیو ریپلای کن و دستور .ویدیو گرد را بفرست.", reply_markup=back_to("menu_media"))
+    elif data == "media_voice":
+        await query.edit_message_text("برای نمایش مشخصات ویس/صوت، روی رسانه ریپلای کن و .مشخصات رسانه را بفرست. دانلود: ریپلای + .دانلود", reply_markup=back_to("menu_media"))
+    elif data == "media_screen":
+        await query.edit_message_text("اسکرین‌شات از صفحه دستگاه از داخل سلف‌بات قابل دسترسی نیست؛ برای رسانه‌های تلگرام از .مشخصات رسانه استفاده کن.", reply_markup=back_to("menu_media"))
+    elif data == "media_content":
+        await query.edit_message_text("تولید محتوا به سرویس تولیدی جداگانه نیاز دارد و در این نسخه فعال نیست.", reply_markup=back_to("menu_media"))
     elif data in {"media_voice", "media_screen", "media_content"}:
         await query.edit_message_text("🚧 این ابزار هنوز به پیاده‌سازی اجرایی متصل نشده است.", reply_markup=back_to("menu_media"))
 
@@ -270,7 +286,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "tool_currency":
         await query.edit_message_text("💵 دستور: .ارز — نرخ فعلی در نسخه موجود نمونه‌ای است و نرخ زنده محسوب نمی‌شود.", reply_markup=back_to("menu_tools"))
     elif data == "tool_search":
-        await query.edit_message_text("🚧 جست‌وجوی وب هنوز در نسخه فعلی پیاده‌سازی نشده است.", reply_markup=back_to("menu_tools"))
+        await query.edit_message_text("🔍 جستجو در همین گفتگو: .جستجو عبارت\nگزارش فهرست‌های شخصی: .گزارش", reply_markup=back_to("menu_tools"))
     elif data in {"tool_cheat", "tool_dice", "tool_dart", "tool_basket", "tool_football", "tool_bowling"}:
         await query.edit_message_text("این گزینه به‌عنوان ابزار قابل اتکا ارائه نمی‌شود؛ نتیجه بازی‌ها تصادفی است و نباید با ارسال و حذف مکرر پیام دست‌کاری شود.", reply_markup=back_to("menu_tools"))
 
