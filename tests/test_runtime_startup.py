@@ -47,6 +47,8 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
             calls.append(("client", session_string))
 
         async def stop_after_start(_seconds):
+            # Yield once so the newly-created account task can start before stopping the supervisor.
+            await asyncio.get_running_loop().run_in_executor(None, lambda: None)
             raise asyncio.CancelledError
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
