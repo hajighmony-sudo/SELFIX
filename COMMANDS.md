@@ -25,6 +25,9 @@
 | `.پاسخ سلام = علیک` | `.ar hello = hi` |
 | `.حذف پاسخ سلام` | `.ardel hello` |
 | `.لیست پاسخ` | `.arlist` |
+| `.حذف پاسخ ID/کلمه` | `.ardel ID/keyword` |
+| `.نوع پاسخ شامل/دقیق/ابتدا` | `.armatch contains/exact/startswith` |
+| `.پاسخ روشن/خاموش` | `.ar on/off` |
 | `.پاکسازی پاسخ` | `.arclear` |
 | `.نوع پاسخ شامل\|\u062fقیق` | `.armatch contains\|exact` |
 | `.پاسخ روشن` / `.پاسخ خاموش` | `.ar on` / `.ar off` |
@@ -32,7 +35,7 @@
 | `.ریکشن روشن` / `.ریکشن خاموش` | `.react on` / `.react off` |
 | `.ریکشن ایموجی 🔥` | `.react emoji 🔥` |
 | `.ریکشن لیست` | `.reactlist` |
-| `.ریکشن حذف` / `.ریکشن پاکسازی` | `.reactdel` / `.reactclear` |
+| `.ریکشن حذف ID` / `.ریکشن پاکسازی` | `.reactdel ID` / `.reactclear` |
 | `.اکشن تایپ\|\u0648یس\|\u06afرد\|\u0639کس\|\u0648یدیو\|\u0633ند\|\u0627ستیکر\|\u0628ازی\|\u062eاموش` | `.action typing\|voice\|round\|photo\|video\|doc\|sticker\|game\|off` |
 | `.آنلاین روشن` / `.آنلاین خاموش` | `.online on` / `.online off` |
 | `.متن بولد\|\u0627یتالیک\|\u0632یرخط\|\u062eطخورده\|\u0645ونو\|\u0627سپویلر\|\u0646قل\|\u0639ادی` | `.format bold\|italic\|underline\|strike\|mono\|spoiler\|quote\|normal` |
@@ -64,7 +67,9 @@
 | `.عضویت اجباری @channel` | `.forcejoin @channel` |
 | `.عضویت اجباری خاموش` | `.forcejoin off` |
 | `.فیلتر کلمه` | `.filter word` |
-| `.حذف فیلتر کلمه` | `.unfilter word` |
+| `.فیلتر روشن/خاموش` | `.filter on/off` |
+| `.حذف فیلتر ID` | `.unfilter ID` |
+| `.پاکسازی فیلتر` | `.filterclear` |
 | `.لیست فیلتر` | `.filterlist` |
 | `.تگ ادمین` | `.tagadmins` |
 
