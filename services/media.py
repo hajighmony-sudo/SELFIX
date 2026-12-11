@@ -144,18 +144,28 @@ class MediaService:
             shutil.rmtree(work_dir, ignore_errors=True)
 
     async def describe_reply(self, event):
-        if not event.is_reply: return False, 'به پیام دارای رسانه ریپلای کن'
+        if not event.is_reply:
+            return False, "به پیام دارای رسانه ریپلای کن"
         reply = await event.get_reply_message()
-        if not reply or not reply.media: return False, 'پیام ریپلای‌شده رسانه ندارد'
-        file = getattr(reply, 'file', None)
-        lines = ['📎 مشخصات رسانه', 'نوع: ' + str(getattr(file, 'mime_type', None) or 'نامشخص'), 'نام: ' + str(getattr(file, 'name', None) or 'بدون نام'), 'حجم: ' + str(getattr(file, 'size', None) or 'نامشخص') + ' بایت', 'شناسه پیام: ' + str(reply.id)]
-        if reply.photo: lines.append('رسانه: تصویر')
-        elif reply.video: lines.append('رسانه: ویدیو')
-        elif reply.audio: lines.append('رسانه: صوت')
-        elif reply.voice: lines.append('رسانه: ویس')
-        elif reply.document: lines.append('رسانه: فایل')
-        elif reply.sticker: lines.append('رسانه: استیکر')
-        return True, '\n'.join(lines)
+        if not reply or not reply.media:
+            return False, "پیام ریپلای‌شده رسانه ندارد"
+        file = getattr(reply, "file", None)
+        lines = [
+            "📎 مشخصات رسانه",
+            "نوع MIME: " + str(getattr(file, "mime_type", None) or "نامشخص"),
+            "نام: " + str(getattr(file, "name", None) or "بدون نام"),
+            "حجم: " + str(getattr(file, "size", None) or "نامشخص") + " بایت",
+            "شناسه پیام: " + str(reply.id),
+        ]
+        for label, attr in (("مدت", "duration"), ("عرض", "width"), ("ارتفاع", "height")):
+            value = getattr(file, attr, None)
+            if value is not None: lines.append(f"{label}: {value}")
+        for label, attr in (("تصویر", "photo"), ("ویدیو", "video"), ("صوت", "audio"),
+                            ("ویس", "voice"), ("فایل", "document"), ("استیکر", "sticker")):
+            if getattr(reply, attr, False):
+                lines.append("رسانه: " + label)
+                break
+        return True, "\n".join(lines)
 
     async def download_reply(self, event):
         """Backward-compatible alias for the reply download command."""

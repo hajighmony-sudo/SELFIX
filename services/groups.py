@@ -130,6 +130,7 @@ class GroupsService:
         return True
 
     async def set_force_join(self, user_id: int, chat_id: int, enabled: bool, channel: str = None):
+        normalized_channel = self.normalize_force_join_channel(channel) if enabled else None
         async with AsyncSessionLocal() as session:
             result = await session.execute(
                 select(GroupSettings).where(
@@ -141,8 +142,8 @@ class GroupsService:
                 group = GroupSettings(user_id=user_id, chat_id=chat_id)
                 session.add(group)
             group.force_join = enabled
-            if channel:
-                group.force_join_channel = channel.lstrip("@")
+            if enabled:
+                group.force_join_channel = normalized_channel
             await session.commit()
         return True
 
@@ -179,7 +180,7 @@ class GroupsService:
             channel = config.force_join_channel
         try:
             entity = await self.client.get_entity("@" + self.normalize_force_join_channel(channel))
-            await self.client.get_participant(entity, event.sender_id)
+            await self.client.get_permissions(entity, event.sender_id)
             return False
         except Exception as exc:
             from telethon.errors import UserNotParticipantError

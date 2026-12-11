@@ -15,12 +15,41 @@ from helper.keyboards import (
     security_menu, locks_menu, group_menu, media_menu, tools_menu,
     action_menu, back_main, back_to
 )
-from database.db import init_db
+from sqlalchemy import select, delete
+from database.db import init_db, AsyncSessionLocal
+from database.models import ContactLabel, LoginAlertSettings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
 
 PHONE, CODE, PASSWORD = range(3)
+
+
+async def _contact_list_text(user_id: int, label: str) -> str:
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(ContactLabel).where(
+            ContactLabel.user_id == user_id, ContactLabel.label == label
+        ).order_by(ContactLabel.created_at.desc()).limit(50))
+        items = result.scalars().all()
+    title = "دوستان" if label == "friend" else "دشمنان"
+    lines = [f"• {(item.target_name or 'بدون نام')} — {item.target_id}" for item in items]
+    return f"🤝 فهرست {title} ({len(items)} مورد):\n" + ("\n".join(lines) if lines else "فهرست خالی است.")
+
+
+async def _set_login_alerts(user_id: int, enabled: bool):
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(LoginAlertSettings).where(LoginAlertSettings.user_id == user_id))
+        setting = result.scalar_one_or_none()
+        if setting is None: session.add(LoginAlertSettings(user_id=user_id, enabled=enabled))
+        else: setting.enabled = enabled
+        await session.commit()
+
+
+async def _login_alert_status(user_id: int) -> bool:
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(LoginAlertSettings).where(LoginAlertSettings.user_id == user_id))
+        setting = result.scalar_one_or_none()
+        return True if setting is None else bool(setting.enabled)
 
 
 def _is_owner(user_id):
@@ -79,6 +108,65 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "نکته: مواردی که پنل با برچسب «در حال توسعه» نشان می‌دهد هنوز اجرا نمی‌شوند."
     )
     await update.message.reply_text(guide, parse_mode="Markdown")
+
+
+async def friends_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    await update.message.reply_text(await _contact_list_text(update.effective_user.id, "friend"))
+
+
+async def enemies_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    await update.message.reply_text(await _contact_list_text(update.effective_user.id, "enemy"))
+
+
+async def label_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) < 2 or context.args[0].lower() not in {"friend", "enemy", "دوست", "دشمن"} or not context.args[1].isdigit():
+        await update.message.reply_text("قالب: /label friend|enemy USER_ID [نام]")
+        return
+    label = "friend" if context.args[0].lower() in {"friend", "دوست"} else "enemy"
+    target_id = int(context.args[1])
+    if target_id <= 0 or target_id == update.effective_user.id:
+        await update.message.reply_text("شناسه کاربر معتبر نیست.")
+        return
+    name = " ".join(context.args[2:])[:128] or str(target_id)
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(ContactLabel).where(
+            ContactLabel.user_id == update.effective_user.id, ContactLabel.target_id == target_id))
+        item = result.scalar_one_or_none()
+        if item is None:
+            item = ContactLabel(user_id=update.effective_user.id, target_id=target_id)
+            session.add(item)
+        item.target_name, item.label = name, label
+        await session.commit()
+    await update.message.reply_text("برچسب ذخیره شد؛ هیچ اقدام خودکاری روی این کاربر انجام نمی‌شود.")
+
+
+async def label_remove_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) != 1 or not context.args[0].isdigit():
+        await update.message.reply_text("قالب: /labelremove USER_ID")
+        return
+    async with AsyncSessionLocal() as session:
+        await session.execute(delete(ContactLabel).where(
+            ContactLabel.user_id == update.effective_user.id, ContactLabel.target_id == int(context.args[0])))
+        await session.commit()
+    await update.message.reply_text("برچسب حذف شد.")
+
+
+async def login_alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if not context.args or context.args[0].lower() not in {"on", "off", "status", "وضعیت"}:
+        await update.message.reply_text("قالب: /login_alert on|off|status")
+        return
+    action = context.args[0].lower()
+    if action in {"status", "وضعیت"}: enabled = await _login_alert_status(update.effective_user.id)
+    else:
+        enabled = action == "on"
+        await _set_login_alerts(update.effective_user.id, enabled)
+    await update.message.reply_text("هشدار ورود جدید: " + ("روشن" if enabled else "خاموش") +
+        "\nاین قابلیت فقط اعلان می‌دهد و ورود را مسدود نمی‌کند.")
 
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -214,22 +302,28 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     elif data == "sec_friend":
         await query.edit_message_text(
-            "🤝 فهرست شخصی دوست و دشمن\n"
-            "ریپلای + .دوست یا .دشمن\n"
-            "فهرست: .لیست دوست / .لیست دشمن\n"
-            "حذف: ریپلای + .حذف برچسب\n"
-            "پاکسازی: .پاکسازی دوست / .پاکسازی دشمن\n"
-            "این برچسب‌ها خودکار بلاک یا محدودیت اعمال نمی‌کنند.",
+            "🤝 مدیریت مستقیم دوست و دشمن\n/friends و /enemies برای مشاهده\n"
+            "/label friend USER_ID [نام] یا /label enemy USER_ID [نام] برای ثبت\n"
+            "/labelremove USER_ID برای حذف. برچسب‌ها اقدامی خودکار ندارند.",
             reply_markup=back_to("menu_security"),
         )
+    elif data == "panel_friends":
+        await query.edit_message_text(await _contact_list_text(query.from_user.id, "friend"), reply_markup=back_to("menu_security"))
+    elif data == "panel_enemies":
+        await query.edit_message_text(await _contact_list_text(query.from_user.id, "enemy"), reply_markup=back_to("menu_security"))
+    elif data == "login_alert_on":
+        await _set_login_alerts(query.from_user.id, True)
+        await query.edit_message_text("🔐 هشدار ورود جدید روشن شد؛ این قابلیت فقط اعلان می‌دهد.", reply_markup=back_to("menu_security"))
+    elif data == "login_alert_off":
+        await _set_login_alerts(query.from_user.id, False)
+        await query.edit_message_text("🔐 هشدار ورود جدید خاموش شد.", reply_markup=back_to("menu_security"))
     elif data == "sec_antilogin":
+        enabled = await _login_alert_status(query.from_user.id)
         await query.edit_message_text(
-            "🔐 هشدار ورود جدید به Saved Messages ارسال می‌شود.\\n"
-            "روشن: .هشدار ورود روشن\\nخاموش: .هشدار ورود خاموش\\n"
-            "این قابلیت ورود را مسدود نمی‌کند؛ نشست‌ها را از Telegram > Settings > Devices مدیریت کن.",
+            "🔐 وضعیت هشدار ورود: " + ("روشن" if enabled else "خاموش") +
+            "\nبرای تغییر از /login_alert on یا /login_alert off استفاده کن. ورود مسدود نمی‌شود.",
             reply_markup=back_to("menu_security"),
         )
-
     elif data == "menu_group":
         await query.edit_message_text("👥 **گروه**", reply_markup=group_menu(), parse_mode="Markdown")
     elif data == "grp_tagadmins":
@@ -390,6 +484,11 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("panel", panel_command))
     application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler("friends", friends_command))
+    application.add_handler(CommandHandler("enemies", enemies_command))
+    application.add_handler(CommandHandler("label", label_command))
+    application.add_handler(CommandHandler("labelremove", label_remove_command))
+    application.add_handler(CommandHandler("login_alert", login_alert_command))
     application.add_handler(conv)
     application.add_handler(CallbackQueryHandler(button_handler))
     logger.info("Helper Bot started...")

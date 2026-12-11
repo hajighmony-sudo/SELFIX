@@ -80,11 +80,15 @@ def security_menu():
         [_btn("🛡 امنیت و محافظت ▲", "menu_security")],
         [
             _btn("🛡 نگهبان چت", "sec_guard"),
-            _btn("ضد لاگین", "sec_antilogin"),
+            _btn("🔐 هشدار ورود", "sec_antilogin"),
         ],
         [
             _btn("فضول‌ها", "sec_spy"),
             _btn("🤝 دوست و دشمن", "sec_friend"),
+        ],
+        [
+            _btn("📋 فهرست دوستان", "panel_friends"),
+            _btn("📋 فهرست دشمنان", "panel_enemies"),
         ],
         [
             _btn("🔒 قفل‌ها", "sec_locks"),

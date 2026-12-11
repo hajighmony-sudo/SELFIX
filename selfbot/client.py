@@ -7,8 +7,10 @@ import logging
 import re
 from telethon import TelegramClient, events, types
 from telethon.sessions import StringSession
+from sqlalchemy import select
 from config.settings import settings
-from database.db import init_db
+from database.db import init_db, AsyncSessionLocal
+from database.models import ContactLabel, SilenceList, GroupSettings, FilteredWord
 from services.profile import ProfileService
 from services.messaging import MessagingService
 from services.security import SecurityService
@@ -491,14 +493,26 @@ class SelfBot:
             except Exception as exc:
                 await event.edit('جستجو انجام نشد: ' + str(exc)[:120])
 
-        @c.on(self.cmd(r'^\.?گزارش'))
+        @c.on(self.cmd(r'^\\.?گزارش'))
         async def report_cmd(event):
             if event.raw_text.strip().lstrip('.') != 'گزارش': return
             me = await c.get_me()
-            friends = await self.security.list_contact_labels(me.id, 'friend')
-            enemies = await self.security.list_contact_labels(me.id, 'enemy')
-            silences = await self.security.list_silence(me.id)
-            await event.edit('📊 گزارش شخصی\nدوستان: ' + str(len(friends)) + '\nدشمنان: ' + str(len(enemies)) + '\nفهرست سکوت: ' + str(len(silences)) + '\nاین گزارش فقط شمارش داده‌های ذخیره‌شده است.')
+            async with AsyncSessionLocal() as session:
+                friends = (await session.execute(select(ContactLabel).where(ContactLabel.user_id == me.id, ContactLabel.label == "friend"))).scalars().all()
+                enemies = (await session.execute(select(ContactLabel).where(ContactLabel.user_id == me.id, ContactLabel.label == "enemy"))).scalars().all()
+                silences = (await session.execute(select(SilenceList).where(SilenceList.user_id == me.id))).scalars().all()
+                groups = (await session.execute(select(GroupSettings).where(GroupSettings.user_id == me.id))).scalars().all()
+                filters = (await session.execute(select(FilteredWord).where(FilteredWord.user_id == me.id))).scalars().all()
+            await event.edit(
+                "📊 گزارش شخصی\\n"
+                f"دوستان: {len(friends)}\\nدشمنان: {len(enemies)}\\nفهرست سکوت: {len(silences)}\\n"
+                f"گروه‌های دارای تنظیم: {len(groups)}\\n"
+                f"ضداسپم فعال: {sum(bool(x.anti_spam) for x in groups)}\\n"
+                f"عضویت اجباری فعال: {sum(bool(x.force_join) for x in groups)}\\n"
+                f"فیلتر فعال: {sum(bool(x.word_filter) for x in groups)}\\n"
+                f"واژه‌های ثبت‌شده: {len(filters)}\\n"
+                "این گزارش فقط شمارش داده‌های ذخیره‌شده است و فعالیت افراد را رصد نمی‌کند."
+            )
 
         @c.on(self.cmd(r'^\.?مشخصات رسانه'))
         async def media_info_cmd(event):
