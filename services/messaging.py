@@ -81,7 +81,23 @@ class MessagingService:
 
     # ---------- Auto Reply ----------
     async def add_auto_reply(self, user_id: int, keyword: str, reply: str, match_type: str = "contains"):
+        keyword = (keyword or "").strip()
+        reply = (reply or "").strip()
+        if not keyword or len(keyword) > 255:
+            raise ValueError("کلمه کلیدی باید بین ۱ تا ۲۵۵ نویسه باشد")
+        if not reply or len(reply) > 4096:
+            raise ValueError("متن پاسخ باید بین ۱ تا ۴۰۹۶ نویسه باشد")
+        if match_type not in {"contains", "exact", "startswith"}:
+            raise ValueError("حالت تطبیق نامعتبر است")
         async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
+            for existing in result.scalars().all():
+                if existing.keyword.casefold() == keyword.casefold():
+                    existing.reply_text = reply
+                    existing.match_type = match_type
+                    existing.enabled = True
+                    await session.commit()
+                    return existing
             ar = AutoReply(user_id=user_id, keyword=keyword, reply_text=reply, match_type=match_type)
             session.add(ar)
             await session.commit()
@@ -128,6 +144,13 @@ class MessagingService:
 
     async def set_auto_replies_enabled(self, user_id: int, enabled: bool):
         await self._set_automation_flag(user_id, "auto_reply_enabled", enabled)
+        if enabled:
+            # Re-enable rows disabled by older versions of the global toggle.
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
+                for item in result.scalars().all():
+                    item.enabled = True
+                await session.commit()
 
     async def set_auto_reply_match(self, user_id: int, match_type: str):
         if match_type not in {"contains", "exact", "startswith"}:
@@ -139,11 +162,15 @@ class MessagingService:
             await session.commit()
 
     async def delete_auto_reply_by_keyword(self, user_id: int, keyword: str):
+        target = (keyword or "").strip().casefold()
         async with AsyncSessionLocal() as session:
-            await session.execute(delete(AutoReply).where(
-                AutoReply.user_id == user_id, AutoReply.keyword == keyword
-            ))
-            await session.commit()
+            result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
+            ids = [item.id for item in result.scalars().all() if item.keyword.casefold() == target]
+            if ids:
+                await session.execute(delete(AutoReply).where(
+                    AutoReply.user_id == user_id, AutoReply.id.in_(ids)
+                ))
+                await session.commit()
 
     async def handle_auto_reply(self, event):
         if event.out:
@@ -230,6 +257,12 @@ class MessagingService:
 
     async def set_reacts_enabled(self, user_id: int, enabled: bool):
         await self._set_automation_flag(user_id, "auto_react_enabled", enabled)
+        if enabled:
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(AutoReact).where(AutoReact.user_id == user_id))
+                for item in result.scalars().all():
+                    item.enabled = True
+                await session.commit()
 
     async def handle_auto_react(self, event):
         if event.out:
