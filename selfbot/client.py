@@ -102,7 +102,7 @@ class SelfBot:
         async def arlist_cmd(event):
             me = await c.get_me()
             items = await self.messaging.list_auto_replies(me.id)
-            text = "\n".join([f"• {i.keyword} = {i.reply_text[:40]}" for i in items]) or "خالی"
+            text = "\n".join([f"#{i.id} [{i.match_type}] {i.keyword} = {i.reply_text[:40]}" for i in items]) or "خالی"
             await event.edit(f"💬 **لیست پاسخ:**\n{text}")
 
         @c.on(self.cmd(r"^(?:\.?حذف پاسخ|\.?ardel)\s+(.+)$"))
@@ -308,7 +308,7 @@ class SelfBot:
         @c.on(self.cmd(r"^(?:\.?حذف فیلتر|\.?unfilter)\s+(\d+)$"))
         async def filter_delete_cmd(event):
             me = await c.get_me()
-            await self.groups.remove_filtered_word(me.id, int(event.pattern_match.group(1)))
+            await self.groups.remove_filtered_word(me.id, int(event.pattern_match.group(1)), event.chat_id)
             await event.edit("✅ کلمه فیلتر حذف شد")
 
         @c.on(self.cmd(r"^(?:\.?پاکسازی فیلتر|\.?filterclear)$"))
