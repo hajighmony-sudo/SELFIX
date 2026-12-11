@@ -20,6 +20,7 @@ class LoginManager:
     async def start_login(self, user_id: int, phone: str):
         """شروع لاگین - ارسال کد به شماره"""
         await self.cancel_login(user_id)
+        client = None
         try:
             client = TelegramClient(
                 StringSession(),
@@ -35,9 +36,16 @@ class LoginManager:
             }
             return True, "✅ کد تایید به تلگرام شما ارسال شد.\nکد را ارسال کنید:"
         except PhoneNumberInvalidError:
+            if client is not None:
+                await client.disconnect()
             return False, "❌ شماره نامعتبر است. با کد کشور وارد کنید (مثال +98912...)"
         except Exception as e:
-            logger.error(f"start_login error: {e}")
+            if client is not None:
+                try:
+                    await client.disconnect()
+                except Exception:
+                    logger.warning("Could not close failed login client", exc_info=True)
+            logger.error("start_login error: %s", e)
             return False, f"❌ خطا: {e}"
 
     async def verify_code(self, user_id: int, code: str):
