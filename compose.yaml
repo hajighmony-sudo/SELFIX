@@ -1,0 +1,54 @@
+services:
+  helper:
+    build: .
+    container_name: selfix-helper
+    command: ["python", "run_helper.py"]
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+      SESSIONS_DIR: /app/sessions
+      DATABASE_URL: sqlite+aiosqlite:////app/data/selfbot.db
+      MEDIA_GO_URL: ${MEDIA_GO_URL:-http://media-go:8080}
+      MEDIA_GO_TOKEN: ${MEDIA_WORKER_TOKEN:-}
+    volumes:
+      - selfix_data:/app/data
+      - selfix_sessions:/app/sessions
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+
+  selfbot:
+    build: .
+    container_name: selfix-selfbot
+    command: ["sh", "-c", "python docker/wait_for_session.py && exec python run_selfbot.py"]
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+      SESSIONS_DIR: /app/sessions
+      DATABASE_URL: sqlite+aiosqlite:////app/data/selfbot.db
+      MEDIA_GO_URL: ${MEDIA_GO_URL:-http://media-go:8080}
+      MEDIA_GO_TOKEN: ${MEDIA_WORKER_TOKEN:-}
+    volumes:
+      - selfix_data:/app/data
+      - selfix_sessions:/app/sessions
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    depends_on:
+      - helper
+
+  media-go:
+    build: ./media-go
+    container_name: selfix-media-go
+    profiles: ["media-go"]
+    environment:
+      MEDIA_WORKER_TOKEN: ${MEDIA_WORKER_TOKEN:-}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+
+volumes:
+  selfix_data:
+  selfix_sessions:

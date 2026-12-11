@@ -1,71 +1,45 @@
-# VTR SelfBot - Project Status
+# SELFIX — وضعیت شاخه توسعه
 
-## Branch: selfff
+شاخه توسعه: `enhance/selfff-stability`
+شاخه پایه: `selfff`
 
-Complete Telegram SelfBot with glass-style panel (VTR / Self1sazbot style).
+## قابلیت‌های فعال
+- پروفایل: نام، بیو، عکس، کپی اطلاعات عمومی، ساعت زنده.
+- پیام‌رسانی: منشی، پاسخ خودکار، سین، ریکشن، اکشن و قالب‌بندی متن.
+- امنیت: نگهبان opt-in، قفل‌ها، بلاک/آنبلاک، سکوت، برچسب دوست/دشمن و هشدار ورود جدید.
+- پنل: نمایش مستقیم فهرست دوست/دشمن و کنترل هشدار ورود از دیتابیس مشترک.
+- گروه: فیلتر واژه، ضداسپم، عضویت اجباری و تگ ادمین‌ها.
+- رسانه: دانلود از لینک/ریپلای، مشخصات فایل و ویدیو گرد.
+- ابزارها: جست‌وجوی تاریخچه همان گفتگو، گزارش شمارشی، اطلاعات، پینگ، محاسبه‌گر امن و ترجمه.
 
-## Features Implemented
+## محدودیت‌ها
+- هشدار ورود صرفاً اطلاع‌رسانی است؛ ورود را مسدود نمی‌کند.
+- بررسی عضویت اجباری به دسترسی کانال و حذف پیام به مجوز گروه وابسته است.
+- نرخ ارز در این نسخه زنده نیست؛ بازی‌های تلگرام تصادفی هستند.
+- «فضول‌ها»، تبچی، حذف زمان‌بندی‌شده، کامنت اول، اسکرین‌شات صفحه دستگاه، تبدیل مستقل ویس، تولید محتوا، جست‌وجوی وب و بخش اختصاصی VTR backend ندارند.
+- CI جایگزین تست واقعی با حساب تلگرام و دیتابیس عملیاتی نیست.
 
-### Profile
-- Live clock in name/bio
-- Change name, bio, photo
-- Copy profile
+## ایمنی و حریم خصوصی
+- پایش مخفیانه افراد پیاده‌سازی نشده است.
+- session string و دیتابیس حساس‌اند و نباید در مخزن عمومی قرار گیرند.
+- ارسال انبوه، اسپم یا دور زدن محدودیت‌های تلگرام اضافه نشده است.
 
-### Messaging
-- Secretary (auto-reply when away)
-- Keyword auto-reply
-- Auto-seen
-- Auto-react
-- Fake actions (typing, voice, etc)
-- Always online
-- Text formatting
+## به‌روزرسانی جعبه‌ابزار
+پنل هلپر اکنون ورودی و اجرای مستقیم برای اطلاعات حساب، پینگ Bot API، ماشین‌حساب، ترجمه، وضعیت فعلی آب‌وهوا و ابزارهای متنی دارد. جزئیات و محدودیت‌ها در `FEATURE_STATUS.md` ثبت شده‌اند. نتیجه CI آزمون‌های خودکار را نشان می‌دهد و جایگزین تست end-to-end در محیط واقعی تلگرام نیست.
 
-### Security
-- Chat guard (deleted/edited messages)
-- Locks (link, username, photo, reply, sticker, gif, forward, pv)
-- Block/Unblock by reply
-- Silence list
-- Spy list
 
-### Groups
-- Tag admins
-- Word filter
+## آمادگی راه‌اندازی
+- راهنمای اجرای گام‌به‌گام: [START_HERE_FA.md](START_HERE_FA.md).
+- اجرای کامل: Python Helper + Python Self Runtime روی میزبان دائمی با Docker Compose.
+- Cloudflare Worker نسخه Edge و webhook مستقل است؛ برای یک BOT_TOKEN نباید هم‌زمان با Python long polling فعال باشد.
+- اتصال MTProto از QR رسمی استفاده می‌کند، اما API_ID و API_HASH برنامه همچنان در Secretهای میزبان لازم‌اند. OTP و رمز دومرحله‌ای از کاربر در هلپر گرفته نمی‌شود.
+- وضعیت استقرار زنده به وجود Secretهای معتبر میزبان و حساب Cloudflare وابسته است؛ ثبت commit به‌تنهایی ربات را روشن نمی‌کند.
+- اجزای فعلی کد: Python برای Helper و Self Runtime، JavaScript برای Cloudflare Worker و Go برای Media Worker. پیاده‌سازی TypeScript هنوز در این شاخه انجام نشده و نباید به‌عنوان قابلیت موجود معرفی شود.
+- تست‌های CI باید سبز شوند و سپس اتصال end-to-end با حساب آزمایشی و محیط واقعی بررسی شود؛ تا آن زمان انتشار «کامل و آماده تولید» تأیید نشده است.
 
-### Media
-- Download from TikTok/Instagram URL
-- Download by reply
-- Convert to video note (round video)
 
-### Toolbox
-- User info
-- Ping
-- Calculator
-- Translate
-- Currency rates (USD, gold)
-- Rigged dice games (dice, dart, basketball, football, bowling)
-
-### Login
-- Phone + code + 2FA only (no API from user)
-- Like Telegram Web / Connected Devices
-
-## How to run
-
-```bash
-pip install -r requirements.txt
-cp .env.example .env
-# fill API_ID, API_HASH, BOT_TOKEN, OWNER_ID
-python run_helper.py
-python run_selfbot.py
-```
-
-## Structure
-
-```
-config/
-database/
-services/   # profile, messaging, security, groups, media, tools
-selfbot/    # Telethon client + all handlers
-helper/     # glass panel bot + login
-```
-
-Full source is also available as zip from the build artifacts.
+## داشبورد سلامت و یکپارچگی Cloudflare
+- پنل ReplyKeyboard کلاسیک و پنل Inline امکانات، هر دو به صفحه «وضعیت کامل سیستم» دسترسی دارند.
+- صفحه سلامت وضعیت دیتابیس، نشست متعلق به کاربر فعلی، کلید اجرای حساب، پیکربندی AI، heartbeat Cloudflare و پردازشگر Go را جداگانه گزارش می‌کند؛ وضعیت ذخیره نشست به‌عنوان آنلاین‌بودن فرایند جا زده نمی‌شود.
+- Workerهای Cloudflare در حساب متصل بررسی شدند؛ `selfix-cloud-api` به D1 متصل است و `selfix-telegram-bot` نیز Worker مستقل Edge است. Worker Edge و Python long polling برای یک BOT_TOKEN نباید هم‌زمان webhook/polling دریافت کنند.
+- کد Worker Edge در این مرحله تغییر یا deploy نشده تا webhook ربات بدون انتخاب صریح مسیر اجرایی جابه‌جا نشود. مسیر کامل قابلیت‌های حساب شخصی همچنان Python + Telethon روی میزبان دائمی است.

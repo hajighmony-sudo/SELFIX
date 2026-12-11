@@ -1,0 +1,44 @@
+name: Python checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      API_ID: "12345"
+      API_HASH: "0123456789abcdef0123456789abcdef"
+      BOT_TOKEN: "123456:TEST_TOKEN"
+      OWNER_ID: "123456789"
+      CLOUDFLARE_API_URL: https://selfix-cloud-api.b8z9mxe0ui2s.workers.dev
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_SYNC_INTERVAL_SECONDS: "60"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile Python sources
+        run: python -m compileall -q config database helper selfbot services tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Test and build Go media worker
+        working-directory: media-go
+        run: |
+          go test ./...
+          go build ./...

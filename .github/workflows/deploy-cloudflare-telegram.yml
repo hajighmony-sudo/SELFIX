@@ -1,0 +1,148 @@
+name: Deploy SELFIX Telegram Worker
+
+on:
+  push:
+    branches:
+      - enhance/selfff-stability
+    paths:
+      - "cloudflare/telegram/**"
+      - ".github/workflows/deploy-cloudflare-telegram.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfix-cloudflare-telegram
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 926bacc8cbe0b043a37da1b9c81722e3
+      D1_DATABASE_ID: 311872aa-da09-4472-bfa3-97823aa021bb
+      WORKER_NAME: selfix-telegram-bot
+      WORKER_URL: https://selfix-telegram-bot.b8z9mxe0ui2s.workers.dev
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate deployment secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_ID: ${{ secrets.OWNER_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$BOT_TOKEN" || { echo "::error::Missing BOT_TOKEN"; exit 1; }
+          test -n "$OWNER_ID" || { echo "::error::Missing OWNER_ID"; exit 1; }
+          [[ "$OWNER_ID" =~ ^[0-9]+$ ]] || { echo "::error::OWNER_ID must be numeric"; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Worker syntax
+        run: node --check cloudflare/telegram/worker.js
+
+      - name: Apply D1 schema through Cloudflare API
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          SQL="$(cat cloudflare/telegram/schema.sql)"
+          BODY="$(jq -n --arg sql "$SQL" '{sql: $sql}')"
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$BODY")"
+          echo "$RESPONSE" | jq -e '.success == true' >/dev/null
+
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@4 deploy --config=cloudflare/telegram/wrangler.toml
+
+      - name: Generate one-time webhook secret
+        run: |
+          set -euo pipefail
+          WEBHOOK_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$WEBHOOK_SECRET"
+          echo "WEBHOOK_SECRET=$WEBHOOK_SECRET" >> "$GITHUB_ENV"
+
+      - name: Configure Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_ID: ${{ secrets.OWNER_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$BOT_TOKEN" | npx --yes wrangler@4 secret put BOT_TOKEN --name "$WORKER_NAME" --config=cloudflare/telegram/wrangler.toml
+          printf '%s' "$OWNER_ID" | npx --yes wrangler@4 secret put OWNER_ID --name "$WORKER_NAME" --config=cloudflare/telegram/wrangler.toml
+          printf '%s' "$WEBHOOK_SECRET" | npx --yes wrangler@4 secret put TELEGRAM_WEBHOOK_SECRET --name "$WORKER_NAME" --config=cloudflare/telegram/wrangler.toml
+
+      - name: Verify deployed Worker endpoint
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            echo "Checking Worker health endpoint (attempt ${attempt}/10)..."
+            if response="$(curl --connect-timeout 10 --max-time 20 --silent --show-error "${WORKER_URL}/health" 2>&1)"; then
+              if echo "$response" | jq -e '.status == "ok"' >/dev/null 2>&1; then
+                echo "Worker health check succeeded."
+                exit 0
+              fi
+              echo "Worker endpoint is reachable but not healthy yet."
+            else
+              echo "Worker endpoint is not reachable yet; retrying."
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "::error::Worker health endpoint did not become ready."
+          exit 1
+
+      - name: Register Telegram webhook
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          API="https://api.telegram.org/bot${BOT_TOKEN}"
+
+          echo "Checking Telegram bot credentials..."
+          ME="$(curl --retry 3 --retry-all-errors --retry-delay 3 --connect-timeout 15 --max-time 40 --silent --show-error "${API}/getMe")"
+          echo "$ME" | jq -e '.ok == true' >/dev/null || {
+            echo "$ME" | jq -r '.description // "Telegram getMe failed"'
+            exit 1
+          }
+          echo "Telegram bot authentication succeeded."
+
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            echo "Registering webhook (attempt ${attempt}/10)..."
+            if RESULT="$(curl --connect-timeout 15 --max-time 45 --silent --show-error --request POST "${API}/setWebhook" \
+              --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
+              --data-urlencode "secret_token=${WEBHOOK_SECRET}" \
+              --data-urlencode 'allowed_updates=["message","callback_query"]' \
+              --data-urlencode "drop_pending_updates=false")"; then
+              if echo "$RESULT" | jq -e '.ok == true' >/dev/null; then
+                echo "Telegram webhook registered successfully."
+                exit 0
+              fi
+              DESCRIPTION="$(echo "$RESULT" | jq -r '.description // "Telegram setWebhook failed"')"
+              echo "Telegram rejected webhook: $DESCRIPTION"
+              if ! echo "$DESCRIPTION" | grep -Eqi 'failed to resolve host|temporary failure in name resolution|name or service not known|network is unreachable|connection timed out'; then
+                echo "::error::Non-retryable Telegram webhook error."
+                exit 1
+              fi
+            else
+              echo "Could not reach Telegram API; retrying."
+            fi
+            if [ "$attempt" -lt 10 ]; then
+              sleep $((attempt * 6))
+            fi
+          done
+          echo "::error::Webhook registration did not succeed after 10 attempts."
+          exit 1
