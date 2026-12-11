@@ -154,6 +154,9 @@ class ProfileService:
                 if obj.clock_in_bio and obj.original_bio is not None:
                     restore["about"] = obj.original_bio
                 obj.clock_enabled = False
+                # A later activation must snapshot the then-current profile again.
+                obj.original_first_name = None
+                obj.original_bio = None
                 await session.commit()
 
         self._running = False
