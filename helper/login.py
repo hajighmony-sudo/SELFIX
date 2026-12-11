@@ -6,6 +6,7 @@ import io
 import logging
 import platform
 import qrcode
+from cryptography.fernet import Fernet, InvalidToken
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 from sqlalchemy import select
@@ -21,6 +22,33 @@ class LoginManager:
 
     def __init__(self):
         self._pending = {}  # owner_id -> {client, qr, task}
+
+    @staticmethod
+    def _fernet():
+        key = (settings.SESSION_ENCRYPTION_KEY or "").strip()
+        if not key:
+            return None
+        try:
+            return Fernet(key.encode("ascii"))
+        except (ValueError, UnicodeEncodeError) as exc:
+            raise RuntimeError("SESSION_ENCRYPTION_KEY باید یک کلید معتبر Fernet باشد.") from exc
+
+    def _encrypt_session(self, session_string: str) -> str:
+        cipher = self._fernet()
+        if cipher is None:
+            raise RuntimeError("برای ذخیره امن نشست، SESSION_ENCRYPTION_KEY تنظیم نشده است.")
+        return "fernet:" + cipher.encrypt(session_string.encode("utf-8")).decode("ascii")
+
+    def _decrypt_session(self, stored: str) -> str:
+        if not stored.startswith("fernet:"):
+            return stored  # backward compatibility for older local databases
+        cipher = self._fernet()
+        if cipher is None:
+            raise RuntimeError("برای بازکردن نشست رمزگذاری‌شده، SESSION_ENCRYPTION_KEY لازم است.")
+        try:
+            return cipher.decrypt(stored[len("fernet:"):].encode("ascii")).decode("utf-8")
+        except (InvalidToken, UnicodeDecodeError, ValueError) as exc:
+            raise RuntimeError("رمزگشایی نشست ناموفق بود؛ کلید نشست را بررسی کن.") from exc
 
     def _new_client(self):
         return TelegramClient(
@@ -40,6 +68,11 @@ class LoginManager:
             return False, (
                 "تنظیمات برنامه تلگرام روی میزبان کامل نیست. API_ID و API_HASH باید فقط "
                 "در Secretهای خصوصی محیط اجرا تنظیم شوند؛ آن‌ها را در چت نفرست."
+            ), None
+        if self._fernet() is None:
+            return False, (
+                "برای نگهداری امن نشست، SESSION_ENCRYPTION_KEY را در Secretهای میزبان تنظیم کن. "
+                "کلید را در تلگرام یا مخزن قرار نده."
             ), None
         client = self._new_client()
         try:
@@ -72,7 +105,7 @@ class LoginManager:
             await asyncio.wait_for(data["qr"].wait(), timeout=180)
             me = await client.get_me()
             session_string = client.session.save()
-            await self._save_session(user_id, getattr(me, "phone", None) or "QR", session_string)
+            await self._save_session(user_id, "QR", session_string)
             return True, "اتصال حساب تأیید شد. هسته Python در صورت فعال‌بودن، به‌صورت خودکار متصل می‌شود."
         except asyncio.TimeoutError:
             return False, "QR منقضی شد؛ از پنل دوباره اتصال QR را آغاز کن."
@@ -106,7 +139,7 @@ class LoginManager:
                 sd = SessionData(user_id=user_id)
                 session.add(sd)
             sd.phone = phone
-            sd.session_string = session_string
+            sd.session_string = self._encrypt_session(session_string)
             sd.is_active = True
             await session.commit()
 
@@ -119,7 +152,15 @@ class LoginManager:
                 )
             )
             sd = result.scalar_one_or_none()
-            return sd.session_string if sd else None
+            if not sd or not sd.session_string:
+                return None
+            stored = sd.session_string
+            decoded = self._decrypt_session(stored)
+            # Upgrade legacy plaintext sessions to encrypted-at-rest storage.
+            if not stored.startswith("fernet:") and self._fernet() is not None:
+                sd.session_string = self._encrypt_session(decoded)
+                await session.commit()
+            return decoded
 
 
 login_manager = LoginManager()
