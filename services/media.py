@@ -176,6 +176,63 @@ class MediaService:
         """Backward-compatible alias for the video-note command."""
         return await self.to_video_note(event)
 
+    @staticmethod
+    def parse_message_link(message_link: str):
+        parsed = urlsplit((message_link or "").strip())
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in {"http", "https"} or host not in {"t.me", "telegram.me", "www.t.me"}:
+            raise ValueError("لینک پیام تلگرام معتبر نیست")
+        parts = [part for part in parsed.path.split("/") if part]
+        if len(parts) >= 3 and parts[0] == "c" and parts[1].isdigit() and parts[2].isdigit():
+            return int("-100" + parts[1]), int(parts[2])
+        if len(parts) >= 2 and parts[0] and parts[-1].isdigit():
+            username = parts[0]
+            if username.isdigit() or not username.replace("_", "").isalnum() or len(username) > 32:
+                raise ValueError("نام کاربری کانال معتبر نیست")
+            return "@" + username, int(parts[-1])
+        raise ValueError("لینک باید به یک پیام مشخص اشاره کند")
+
+    async def download_message_link(self, message_link: str, chat_id: int):
+        work_dir = tempfile.mkdtemp(prefix="selfix-link-media-", dir=self.download_dir)
+        try:
+            peer, message_id = self.parse_message_link(message_link)
+            message = await self.client.get_messages(peer, ids=message_id)
+            if not message or not message.media:
+                raise ValueError("پیام یا رسانهٔ قابل دریافت پیدا نشد")
+            path = await self.client.download_media(message, file=work_dir)
+            if not path:
+                raise RuntimeError("دریافت رسانه ناموفق بود")
+            if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
+                raise ValueError("حجم رسانه از سقف ۱۰۰ مگابایت بیشتر است")
+            await self.client.send_file(chat_id, path, caption="رسانه دریافت شد", supports_streaming=True)
+            return True, "رسانه از لینک پیام دریافت و ارسال شد"
+        except Exception as exc:
+            logger.warning("Message-link media download failed: %s", exc, exc_info=True)
+            return False, str(exc)
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
+    async def video_note_from_message_link(self, message_link: str, chat_id: int):
+        work_dir = tempfile.mkdtemp(prefix="selfix-link-round-", dir=self.download_dir)
+        try:
+            peer, message_id = self.parse_message_link(message_link)
+            message = await self.client.get_messages(peer, ids=message_id)
+            if not message or not message.video:
+                raise ValueError("پیام انتخاب‌شده ویدیوی قابل تبدیل ندارد")
+            path = await self.client.download_media(message, file=work_dir)
+            if not path:
+                raise RuntimeError("دریافت ویدیو ناموفق بود")
+            if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
+                raise ValueError("حجم ویدیو از سقف ۱۰۰ مگابایت بیشتر است")
+            output_path = await self._transcode_video_note(path, work_dir)
+            await self.client.send_file(chat_id, output_path, video_note=True, supports_streaming=True)
+            return True, "ویدیو به‌صورت ویدیو گرد ارسال شد"
+        except Exception as exc:
+            logger.warning("Linked video-note conversion failed: %s", exc, exc_info=True)
+            return False, str(exc)
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
     async def _transcode_video_note(self, source_path: str, work_dir: str) -> str:
         """Create a square H.264 MP4 that Telegram can send as a video note."""
         import asyncio
