@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     SESSIONS_DIR: str = "sessions"
     DATA_DIR: str = "data"
 
+    # Optional AI: Fernet key used to encrypt provider API keys in SQLite.
+    AI_ENCRYPTION_KEY: Optional[str] = None
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
