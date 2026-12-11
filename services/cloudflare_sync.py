@@ -39,7 +39,7 @@ class CloudflareSyncService:
         if not isinstance(payload, dict):
             raise ValueError("Cloudflare returned an invalid status payload")
         return {
-            "connected": bool(payload.get("connected")),
+            "connected": payload.get("connected") is True,
             "state": str(payload.get("state") or "unknown")[:24],
             "version": str(payload.get("version") or "unknown")[:40],
             "last_seen": str(payload.get("last_seen") or "")[:40],
