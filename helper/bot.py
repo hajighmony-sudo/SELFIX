@@ -834,6 +834,36 @@ async def _direct_panel_callback(query, context, data: str):
         await _direct_panel_callback(query, context, "direct:group:open:" + str(chat_id))
         return
 
+    if data.startswith("direct:group:limits:"):
+        chat_id = int(data.rsplit(":", 1)[1])
+        await _ask_panel_input(query, context, "group_spam_limits",
+                               "دو عدد را با فاصله بفرست: حداکثر پیام و بازه ثانیه؛ نمونه ۵ ۶.",
+                               chat_id=chat_id)
+        return
+
+    if data.startswith("direct:group:wordclear:"):
+        chat_id = int(data.rsplit(":", 1)[1])
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(FilteredWord).where(
+                FilteredWord.user_id == owner_id, FilteredWord.chat_id == chat_id
+            ))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:group:open:" + str(chat_id))
+        return
+
+    if data.startswith("direct:group:worddel:"):
+        parts = data.split(":")
+        chat_id, word_id = int(parts[3]), int(parts[4])
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(FilteredWord).where(
+                FilteredWord.user_id == owner_id,
+                FilteredWord.chat_id == chat_id,
+                FilteredWord.id == word_id,
+            ))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:group:open:" + str(chat_id))
+        return
+
     if data.startswith("direct:group:word:") or data.startswith("direct:group:channel:"):
         parts = data.split(":")
         kind = "group_filter_word" if parts[2] == "word" else "group_join_channel"
