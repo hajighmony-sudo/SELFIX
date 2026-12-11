@@ -45,7 +45,7 @@ class MediaService:
                 raise ValueError("آدرس‌های شبکه داخلی یا غیرعمومی مجاز نیستند")
         return parsed.geturl()
 
-    async def download_from_url(self, url: str, event=None):
+    async def download_from_url(self, url: str, event=None, chat_id=None):
         try:
             import yt_dlp
         except ImportError:
@@ -90,8 +90,9 @@ class MediaService:
                 raise ValueError("حجم فایل از سقف ۱۰۰ مگابایت بیشتر است")
 
             caption = f"Downloaded from: {safe_url[:100]}"
+            destination = event.chat_id if event else (chat_id if chat_id is not None else "me")
             await self.client.send_file(
-                event.chat_id if event else "me",
+                destination,
                 filename,
                 caption=caption,
                 supports_streaming=True,
@@ -175,35 +176,68 @@ class MediaService:
         """Backward-compatible alias for the video-note command."""
         return await self.to_video_note(event)
 
+    async def _transcode_video_note(self, source_path: str, work_dir: str) -> str:
+        """Create a square H.264 MP4 that Telegram can send as a video note."""
+        import asyncio
+
+        probe = await asyncio.create_subprocess_exec(
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", source_path,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, _ = await probe.communicate()
+        if probe.returncode != 0:
+            raise RuntimeError("خواندن مدت ویدیو ممکن نشد؛ ffprobe را بررسی کن")
+        try:
+            duration = float(stdout.decode("utf-8", "replace").strip())
+        except (TypeError, ValueError) as exc:
+            raise ValueError("مدت ویدیو قابل تشخیص نیست") from exc
+        if duration <= 0 or duration > 60:
+            raise ValueError("ویدیو گرد باید حداکثر ۶۰ ثانیه باشد")
+
+        output_path = os.path.join(work_dir, "selfix-video-note.mp4")
+        process = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", source_path,
+            "-map", "0:v:0", "-map", "0:a?", "-vf",
+            "scale=640:640:force_original_aspect_ratio=increase,crop=640:640,fps=30,setsar=1",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
+            "-movflags", "+faststart", output_path,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        _, error = await process.communicate()
+        if process.returncode != 0 or not os.path.isfile(output_path):
+            detail = error.decode("utf-8", "replace")[-240:]
+            raise RuntimeError("تبدیل FFmpeg ناموفق بود: " + (detail or "خطای نامشخص"))
+        if os.path.getsize(output_path) > self.MAX_DOWNLOAD_BYTES:
+            raise ValueError("حجم خروجی ویدیو گرد از سقف ۱۰۰ مگابایت بیشتر است")
+        return output_path
+
     async def to_video_note(self, event):
         if not event.is_reply:
             return False, "به یک ویدیو ریپلای کن"
-
         reply = await event.get_reply_message()
         if not reply or not reply.video:
             return False, "پیام ریپلای‌شده ویدیو نیست"
 
-        status = await event.respond("در حال تبدیل به ویدیو گرد...")
-        path = None
+        status = await event.respond("در حال تبدیل ویدیو به فرمت استاندارد ویدیو گرد...")
         work_dir = tempfile.mkdtemp(prefix="selfix-round-", dir=self.download_dir)
         try:
-            path = await self.client.download_media(reply, file=work_dir)
-            if not path:
+            source_path = await self.client.download_media(reply, file=work_dir)
+            if not source_path:
                 raise RuntimeError("دریافت ویدیو ناموفق بود")
-            if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
+            if os.path.getsize(source_path) > self.MAX_DOWNLOAD_BYTES:
                 raise ValueError("حجم ویدیو از سقف ۱۰۰ مگابایت بیشتر است")
-
+            output_path = await self._transcode_video_note(source_path, work_dir)
             await self.client.send_file(
-                event.chat_id,
-                path,
-                video_note=True,
-                reply_to=event.id,
+                event.chat_id, output_path, video_note=True,
+                reply_to=event.id, supports_streaming=True,
             )
-            await status.edit("✅ ویدیو گرد ارسال شد")
+            await status.edit("✅ ویدیو تبدیل و به‌صورت ویدیو گرد ارسال شد")
             return True, "ok"
         except Exception as exc:
             logger.warning("Video note conversion failed: %s", exc, exc_info=True)
-            await status.edit(f"❌ خطا: {str(exc)[:150]}")
+            await status.edit("❌ " + str(exc)[:150])
             return False, str(exc)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
