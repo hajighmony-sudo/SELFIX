@@ -652,6 +652,11 @@ class SelfBot:
         async def currency_cmd(event):
             await self.tools.currency(event)
 
+        @c.on(self.cmd(r"^(?:\.?هوا|\.?weather)\s+(.+)$"))
+        async def weather_cmd(event):
+            city = event.pattern_match.group(1).strip()
+            await self.tools.weather(event, city)
+
 
         # ---- ابزارهای تکمیلی برگرفته از TelegramSelf ----
         @c.on(self.cmd(r"^(?:\.?تاریخ|\.?tarikh)$"))
