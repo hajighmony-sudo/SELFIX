@@ -105,6 +105,31 @@ class SelfBot:
             text = "\n".join([f"• {i.keyword} = {i.reply_text[:40]}" for i in items]) or "خالی"
             await event.edit(f"💬 **لیست پاسخ:**\n{text}")
 
+        @c.on(self.cmd(r"^(?:\.?حذف پاسخ|\.?ardel)\s+(.+)$"))
+        async def ardelete_cmd(event):
+            me = await c.get_me()
+            value = event.pattern_match.group(1).strip()
+            if value.isdigit():
+                await self.messaging.delete_auto_reply(me.id, int(value))
+            else:
+                await self.messaging.delete_auto_reply_by_keyword(me.id, value)
+            await event.edit("✅ پاسخ حذف شد")
+
+        @c.on(self.cmd(r"^(?:\.?نوع پاسخ|\.?armatch)\s+(شامل|دقیق|ابتدا|contains|exact|startswith)$"))
+        async def ar_match_cmd(event):
+            me = await c.get_me()
+            mode = event.pattern_match.group(1)
+            mapping = {"شامل": "contains", "دقیق": "exact", "ابتدا": "startswith"}
+            await self.messaging.set_auto_reply_match(me.id, mapping.get(mode, mode))
+            await event.edit("✅ حالت تطبیق پاسخ‌ها تغییر کرد")
+
+        @c.on(self.cmd(r"^(?:\.?پاسخ|\.?ar)\s+(روشن|خاموش|on|off)$"))
+        async def ar_toggle_cmd(event):
+            me = await c.get_me()
+            enabled = event.pattern_match.group(1) in ("روشن", "on")
+            await self.messaging.set_auto_replies_enabled(me.id, enabled)
+            await event.edit("✅ پاسخ خودکار " + ("روشن شد" if enabled else "خاموش شد"))
+
         @c.on(self.cmd(r"^(?:\.?پاکسازی پاسخ|\.?arclear)$"))
         async def arclear_cmd(event):
             me = await c.get_me()
@@ -139,7 +164,30 @@ class SelfBot:
 
         @c.on(self.cmd(r"^(?:\.?ریکشن (روشن|خاموش)|\.?react (on|off))$"))
         async def react_toggle(event):
-            await event.edit("✅ ریکشن (از پنل یا `.ریکشن ایموجی 🔥`)")
+            me = await c.get_me()
+            value = event.pattern_match.group(1) or event.pattern_match.group(2)
+            enabled = value in ("روشن", "on")
+            await self.messaging.set_reacts_enabled(me.id, enabled)
+            await event.edit("✅ ریکشن خودکار " + ("روشن شد" if enabled else "خاموش شد"))
+
+        @c.on(self.cmd(r"^(?:\.?ریکشن لیست|\.?reactlist)$"))
+        async def react_list(event):
+            me = await c.get_me()
+            items = await self.messaging.list_reacts(me.id)
+            lines = [f"#{item.id}  {item.emoji}  {'روشن' if item.enabled else 'خاموش'}" for item in items]
+            await event.edit("✨ **فهرست ریکشن‌ها:**\n" + ("\n".join(lines) if lines else "خالی"))
+
+        @c.on(self.cmd(r"^(?:\.?ریکشن حذف|\.?reactdel)\s+(\d+)$"))
+        async def react_delete(event):
+            me = await c.get_me()
+            await self.messaging.delete_react(me.id, int(event.pattern_match.group(1)))
+            await event.edit("✅ ریکشن حذف شد")
+
+        @c.on(self.cmd(r"^(?:\.?ریکشن پاکسازی|\.?reactclear)$"))
+        async def react_clear(event):
+            me = await c.get_me()
+            await self.messaging.clear_reacts(me.id)
+            await event.edit("✅ فهرست ریکشن‌ها پاک شد")
 
         @c.on(self.cmd(r"^(?:\.?ریکشن ایموجی|\.?react emoji)\s+(\S+)$"))
         async def react_emoji(event):
@@ -242,18 +290,49 @@ class SelfBot:
             await self.groups.set_anti_spam(me.id, event.chat_id, en)
             await event.edit(f"📢 ضد اسپم {'روشن' if en else 'خاموش'}")
 
+        @c.on(self.cmd(r"^(?:\.?فیلتر|\.?filter)\s+(روشن|خاموش|on|off)$"))
+        async def filter_toggle_cmd(event):
+            me = await c.get_me()
+            value = event.pattern_match.group(1)
+            enabled = value in ("روشن", "on")
+            await self.groups.set_word_filter(me.id, event.chat_id, enabled)
+            await event.edit("✅ فیلتر کلمات " + ("روشن شد" if enabled else "خاموش شد"))
+
+        @c.on(self.cmd(r"^(?:\.?لیست فیلتر|\.?filterlist)$"))
+        async def filter_list_cmd(event):
+            me = await c.get_me()
+            items = await self.groups.list_filtered_words(me.id, event.chat_id)
+            lines = [f"#{item.id}  {item.word}" for item in items]
+            await event.edit("🚫 **فهرست کلمات فیلتر:**\n" + ("\n".join(lines) if lines else "خالی"))
+
+        @c.on(self.cmd(r"^(?:\.?حذف فیلتر|\.?unfilter)\s+(\d+)$"))
+        async def filter_delete_cmd(event):
+            me = await c.get_me()
+            await self.groups.remove_filtered_word(me.id, int(event.pattern_match.group(1)))
+            await event.edit("✅ کلمه فیلتر حذف شد")
+
+        @c.on(self.cmd(r"^(?:\.?پاکسازی فیلتر|\.?filterclear)$"))
+        async def filter_clear_cmd(event):
+            me = await c.get_me()
+            await self.groups.clear_filtered_words(me.id, event.chat_id)
+            await event.edit("✅ فهرست فیلتر این گفتگو پاک شد")
+
         @c.on(self.cmd(r"^(?:\.?فیلتر|\.?filter)\s+(.+)$"))
         async def filter_cmd(event):
             me = await c.get_me()
-            await self.groups.add_filtered_word(me.id, event.pattern_match.group(1))
-            await event.edit("✅ فیلتر اضافه شد")
+            word = event.pattern_match.group(1).strip()
+            if word.lower() in {"on", "off", "روشن", "خاموش"}:
+                return
+            await self.groups.add_filtered_word(me.id, word, event.chat_id)
+            await self.groups.set_word_filter(me.id, event.chat_id, True)
+            await event.edit("✅ فیلتر اضافه و برای این گفتگو فعال شد")
 
         # ---- رسانه ----
         @c.on(self.cmd(r"^(?:\.?دانلود|\.?dl)(?:\s+(https?://\S+))?$"))
         async def dl_cmd(event):
             url = event.pattern_match.group(1)
             if url:
-                ok, msg = await self.media.download_from_url(url, event.chat_id)
+                ok, msg = await self.media.download_from_url(url, event)
                 await event.edit(msg)
             else:
                 ok, msg = await self.media.download_reply(event)
@@ -343,6 +422,13 @@ class SelfBot:
             await self.security.cache_message(event)
             await self.security.handle_silence(event)
             await self.security.check_locks(event)
+            if event.is_group:
+                me = await c.get_me()
+                if await self.groups.check_filtered_word(event, me.id):
+                    try:
+                        await event.delete()
+                    except Exception:
+                        logger.debug("Could not delete filtered message", exc_info=True)
             await self.messaging.handle_auto_seen(event)
             await self.messaging.handle_auto_reply(event)
             await self.messaging.handle_auto_react(event)
