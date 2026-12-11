@@ -105,7 +105,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• .فیلتر روشن/خاموش | .پاکسازی فیلتر | .تگ ادمین\n\n"
         "📥 **رسانه و ابزار**\n"
         "• .دانلود https://... یا ریپلای + .دانلود | ریپلای + .ویدیو گرد\n"
-        "• .آیدی | .پینگ | .حساب 2+2 | .ترجمه en سلام | .ارز\n\n"
+        "• .آیدی | .پینگ | .حساب 2+2 | .ترجمه en سلام | .ارز | .هوا Tehran\n\n"
         "🤖 AI: از پنل بخش هوش مصنوعی را باز کن؛ سپس در سلف‌بات .هوش متن درخواست را بفرست.\n"
         "🧠 متخصص: .متخصص برنامه‌نویسی درخواست یا .متخصص ترجمه متن و زبان مقصد\n"
         "برای فهرست کامل‌تر: فایل COMMANDS.md\n"
@@ -631,6 +631,13 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("🌐 نمونه: .ترجمه en سلام", reply_markup=back_to("menu_tools"))
     elif data == "tool_currency":
         await query.edit_message_text("💵 دستور: .ارز — نرخ فعلی در نسخه موجود نمونه‌ای است و نرخ زنده محسوب نمی‌شود.", reply_markup=back_to("menu_tools"))
+    elif data == "tool_weather":
+        await query.edit_message_text(
+            "🌦 وضعیت هوای زنده شهرها\n"
+            "در سلف‌بات دستور زیر را بفرست: .هوا Tehran\n"
+            "یا از نام انگلیسی شهر استفاده کن: .weather Paris",
+            reply_markup=back_to("menu_tools"),
+        )
     elif data == "tool_search":
         await query.edit_message_text("🔍 جستجو در همین گفتگو: .جستجو عبارت\nگزارش فهرست‌های شخصی: .گزارش", reply_markup=back_to("menu_tools"))
     elif data == "tool_cheat":
