@@ -3,6 +3,7 @@ Messaging Service - منشی، پاسخ خودکار، سین خودکار، ر�
 """
 import asyncio
 import random
+import html
 from datetime import datetime, timedelta
 from telethon import TelegramClient, events, functions, types
 from telethon.tl.functions.messages import SetTypingRequest, ReadHistoryRequest
@@ -352,17 +353,25 @@ class MessagingService:
             s.text_format = fmt
             await session.commit()
 
+    async def get_text_format(self, user_id: int) -> str:
+        """Return the owner's persisted outgoing-message format."""
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(UserSettings).where(UserSettings.user_id == user_id)
+            )
+            obj = result.scalar_one_or_none()
+            return (obj.text_format if obj and obj.text_format else "normal")
+
     def apply_format(self, text: str, fmt: str) -> str:
-        if fmt == "bold":
-            return f"**{text}**"
-        if fmt == "italic":
-            return f"__{text}__"
-        if fmt == "underline":
-            return f"--{text}--"
-        if fmt == "spoiler":
-            return f"||{text}||"
-        if fmt == "code":
-            return f"`{text}`"
-        if fmt == "strike":
-            return f"~~{text}~~"
-        return text
+        """Format plain text as Telegram-compatible HTML, escaping user content."""
+        safe = html.escape(text or "")
+        wrappers = {
+            "bold": ("<b>", "</b>"),
+            "italic": ("<i>", "</i>"),
+            "underline": ("<u>", "</u>"),
+            "spoiler": ("<tg-spoiler>", "</tg-spoiler>"),
+            "code": ("<code>", "</code>"),
+            "strike": ("<s>", "</s>"),
+        }
+        wrapper = wrappers.get(fmt)
+        return f"{wrapper[0]}{safe}{wrapper[1]}" if wrapper else safe
