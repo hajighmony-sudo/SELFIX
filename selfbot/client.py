@@ -802,7 +802,8 @@ class SelfBot:
                     except Exception:
                         logger.debug("Could not delete filtered message", exc_info=True)
                     return
-            await self.quick_replies.handle_incoming(event, me.id)
+            if await self.quick_replies.handle_incoming(event, me.id):
+                return
             await self.messaging.handle_auto_seen(event)
             await self.messaging.handle_auto_reply(event)
             await self.messaging.handle_auto_react(event)
