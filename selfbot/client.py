@@ -558,6 +558,13 @@ class SelfBot:
                     f"مدل فعال: {status['active_provider'] or 'تنظیم نشده'}\n"
                     f"مدل‌های متصل: {configured}"
                 )
+            if argument.startswith("حذف کلید ") or argument.startswith("remove key "):
+                provider = argument.split(maxsplit=2)[2]
+                try:
+                    await self.ai.remove_provider(me.id, provider)
+                    return await event.edit("🗑 کلید این سرویس حذف شد.")
+                except Exception as exc:
+                    return await event.edit("❌ " + str(exc)[:220])
             if argument in {"پاکسازی", "clear"}:
                 await self.ai.clear_history(me.id, event.chat_id)
                 return await event.edit("🧹 تاریخچه هوش مصنوعی این گفتگو پاک شد.")
