@@ -758,6 +758,16 @@ async def _direct_panel_callback(query, context, data: str):
         )
         return
 
+    if data == "direct:contacts:help":
+        await query.edit_message_text(
+            "ثبت برچسب از طریق دستورهای هلپر:\\n"
+            "/label friend USER_ID [نام]\\n"
+            "/label enemy USER_ID [نام]\\n"
+            "/labelremove USER_ID",
+            reply_markup=_inline([[button("بازگشت", "menu:contacts")]]),
+        )
+        return
+
     if data.startswith("direct:contacts:"):
         label = data.rsplit(":", 1)[1]
         if label not in {"friends", "enemies"}:
@@ -766,16 +776,6 @@ async def _direct_panel_callback(query, context, data: str):
         text = await _contact_list_text(owner_id, "friend" if label == "friends" else "enemy")
         await query.edit_message_text(
             text,
-            reply_markup=_inline([[button("بازگشت", "menu:contacts")]]),
-        )
-        return
-
-    if data == "direct:contacts:help":
-        await query.edit_message_text(
-            "ثبت برچسب از طریق دستورهای هلپر:\n"
-            "/label friend USER_ID [نام]\n"
-            "/label enemy USER_ID [نام]\n"
-            "/labelremove USER_ID",
             reply_markup=_inline([[button("بازگشت", "menu:contacts")]]),
         )
         return
