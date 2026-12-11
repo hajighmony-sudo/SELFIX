@@ -666,6 +666,14 @@ async def _direct_panel_callback(query, context, data: str):
         await query.edit_message_text("🛡 امنیت", reply_markup=security_menu())
         return
 
+    if data == "direct:menu:online":
+        s = await _user_settings(owner_id)
+        enabled = bool(s and s.always_online)
+        rows = [[button("روشن", "set:online:on"), button("خاموش", "set:online:off")],
+                [button("بازگشت", "back:messaging")]]
+        await query.edit_message_text("وضعیت همیشه آنلاین: " + ("روشن" if enabled else "خاموش"), reply_markup=_inline(rows))
+        return
+
     if data == "direct:menu:secretary":
         s = await _user_settings(owner_id)
         enabled = bool(s and s.secretary_enabled)
@@ -924,8 +932,8 @@ async def _direct_panel_callback(query, context, data: str):
     if data.startswith("direct:set:"):
         _, _, name, value = data.split(":")
         enabled = value == "on"
-        if name in {"secretary", "seen"}:
-            await _set_user_flag(owner_id, {"secretary":"secretary_enabled","seen":"auto_seen_enabled"}[name], enabled)
+        if name in {"secretary", "seen", "online"}:
+            await _set_user_flag(owner_id, {"secretary":"secretary_enabled","seen":"auto_seen_enabled","online":"always_online"}[name], enabled)
         elif name in {"autoreply", "react"}:
             await _set_automation_flag(owner_id, {"autoreply":"auto_reply_enabled","react":"auto_react_enabled"}[name], enabled)
         elif name == "guard":
@@ -934,6 +942,7 @@ async def _direct_panel_callback(query, context, data: str):
         elif name == "react": target = "direct:menu:react"
         elif name == "secretary": target = "direct:menu:secretary"
         elif name == "seen": target = "direct:menu:seen"
+        elif name == "online": target = "direct:menu:online"
         else: target = "direct:menu:guard"
         await _direct_panel_callback(query, context, target)
         return
@@ -1039,6 +1048,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "msg_autoreact": "direct:menu:react",
         "msg_action": "direct:menu:action",
         "msg_textformat": "direct:menu:format",
+        "msg_online": "direct:menu:online",
         "sec_guard": "direct:menu:guard",
         "sec_locks": "direct:menu:locks",
         "menu_group": "direct:menu:groups",
