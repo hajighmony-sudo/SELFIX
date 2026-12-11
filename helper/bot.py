@@ -426,11 +426,19 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
         elif kind == "tool_weather":
             answer = await current_weather_text(value)
         elif kind == "extension_animation":
-            parts = value.split(maxsplit=1)
-            if len(parts) != 2 or parts[0].lower() not in {"تایپ", "کلمه", "چشمک", "type", "word", "blink"}:
-                raise ValueError("قالب: تایپ متن دلخواه یا کلمه متن دلخواه یا چشمک متن دلخواه")
-            style = {"تایپ":"type", "کلمه":"word", "چشمک":"blink"}.get(parts[0].lower(), parts[0].lower())
-            command = f".anim {style} {parts[1]}"
+            fixed_style = pending.get("role")
+            if fixed_style in {"type", "word", "blink"}:
+                body = value
+                style = fixed_style
+            else:
+                parts = value.split(maxsplit=1)
+                if len(parts) != 2 or parts[0].lower() not in {"تایپ", "کلمه", "چشمک", "type", "word", "blink"}:
+                    raise ValueError("قالب: تایپ متن دلخواه یا کلمه متن دلخواه یا چشمک متن دلخواه")
+                style = {"تایپ":"type", "کلمه":"word", "چشمک":"blink"}.get(parts[0].lower(), parts[0].lower())
+                body = parts[1]
+            if not body or len(body) > 200:
+                raise ValueError("متن انیمیشن باید بین ۱ تا ۲۰۰ نویسه باشد.")
+            command = f".anim {style} {body}"
             async with AsyncSessionLocal() as session:
                 task = SelfbotTask(owner_id=owner_id, chat_id=owner_id, task_type="selfbot_command",
                                    payload=json.dumps({"command": command}, ensure_ascii=False), status="pending")
@@ -1158,9 +1166,9 @@ async def _direct_panel_callback(query, context, data: str):
 
     if data == "direct:menu:extensions":
         rows = [
-            [button("⌨️ انیمیشن تایپ", "input:extension_animation")],
-            [button("🧩 انیمیشن کلمه‌ای", "input:extension_animation")],
-            [button("✨ انیمیشن چشمک", "input:extension_animation")],
+            [button("⌨️ انیمیشن تایپ", "extension:anim:type")],
+            [button("🧩 انیمیشن کلمه‌ای", "extension:anim:word")],
+            [button("✨ انیمیشن چشمک", "extension:anim:blink")],
             [button("⏳ پیام با حذف خودکار", "input:extension_selfdestruct")],
             [button("💵 نرخ زنده ارز و طلا", "tool:currency")],
             [button("🔙 بازگشت", "menu:tools")],
@@ -1284,6 +1292,17 @@ async def _direct_panel_callback(query, context, data: str):
     if data.startswith("direct:ai:specialist:"):
         role = data.rsplit(":", 1)[1]
         await _ask_panel_input(query, context, "ai_specialist", "درخواستت را برای این متخصص بفرست.", chat_id=owner_id, role=role)
+        return
+
+    if data.startswith("direct:extension:anim:"):
+        style = data.rsplit(":", 1)[1]
+        prompts = {"type":"متن را برای انیمیشن تایپ بفرست (حداکثر ۲۰۰ نویسه).",
+                   "word":"متن را برای نمایش کلمه‌به‌کلمه بفرست (حداکثر ۲۰۰ نویسه).",
+                   "blink":"متن را برای افکت چشمک بفرست (حداکثر ۲۰۰ نویسه)."}
+        if style not in prompts:
+            await query.edit_message_text("سبک انیمیشن ناشناخته است.", reply_markup=_inline([[button("بازگشت","menu:extensions")]]))
+            return
+        await _ask_panel_input(query, context, "extension_animation", prompts[style], chat_id=owner_id, role=style)
         return
 
     if data.startswith("direct:input:"):
