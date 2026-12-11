@@ -31,6 +31,53 @@ class CloudflareSyncConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "not configured"):
             asyncio.run(service.get_status())
 
+    def test_status_returns_only_public_health_fields(self):
+        import asyncio
+        from unittest.mock import patch
+
+        class FakeResponse:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            def raise_for_status(self):
+                return None
+
+            async def json(self):
+                return {
+                    "connected": True,
+                    "state": "online",
+                    "version": "0.8.0",
+                    "last_seen": "2026-12-11T23:00:00Z",
+                    "private_data": "must-not-leak",
+                }
+
+        class FakeSession:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            def get(self, url):
+                self.url = url
+                return FakeResponse()
+
+        with patch("services.cloudflare_sync.settings.CLOUDFLARE_API_URL", "https://example.workers.dev"), patch(
+            "services.cloudflare_sync.settings.CLOUDFLARE_API_TOKEN", "test-token"
+        ), patch("services.cloudflare_sync.aiohttp.ClientSession", FakeSession):
+            service = CloudflareSyncService()
+            result = asyncio.run(service.get_status())
+
+        self.assertEqual(result["connected"], True)
+        self.assertEqual(result["version"], "0.8.0")
+        self.assertNotIn("private_data", result)
+
     def test_non_https_cloudflare_endpoint_is_disabled(self):
         with patch("services.cloudflare_sync.settings.CLOUDFLARE_API_URL", "http://example.workers.dev"), patch(
             "services.cloudflare_sync.settings.CLOUDFLARE_API_TOKEN", "test-token"
