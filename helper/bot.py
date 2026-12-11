@@ -136,7 +136,7 @@ async def _set_group_flag(user_id: int, chat_id: int, field: str, enabled: bool)
 
 
 async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, payload: dict):
-    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link", "user_block", "user_unblock", "selfbot_command"}:
+    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link", "profile_photo", "user_block", "user_unblock", "selfbot_command"}:
         raise ValueError("نوع کار پشتیبانی نمی‌شود")
     if task_type == "selfbot_command":
         command = str(payload.get("command", "")).strip()
@@ -566,6 +566,37 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
     except Exception:
         logger.exception("Panel input failed")
         await message.reply_text("❌ ثبت تنظیمات انجام نشد.")
+
+
+async def profile_photo_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Receive a profile photo only after the owner explicitly opens this panel action."""
+    if not update.effective_user or not _is_owner(update.effective_user.id):
+        return
+    if not update.effective_chat or update.effective_chat.type != "private":
+        return
+    pending = context.user_data.get("panel_pending") or {}
+    if pending.get("kind") != "profile_photo":
+        return
+    photo = update.effective_message.photo[-1] if update.effective_message.photo else None
+    if photo is None:
+        await update.effective_message.reply_text("لطفاً عکس را به‌صورت Photo ارسال کن، نه فایل ناشناس.")
+        return
+    try:
+        telegram_file = await context.bot.get_file(photo.file_id)
+        data = bytes(await telegram_file.download_as_bytearray())
+        if not data or len(data) > 4 * 1024 * 1024:
+            raise ValueError("حجم عکس باید حداکثر ۴ مگابایت باشد.")
+        payload = {"image_base64": __import__("base64").b64encode(data).decode("ascii")}
+        task_id = await _enqueue_selfbot_task(
+            update.effective_user.id, update.effective_user.id, "profile_photo", payload
+        )
+        context.user_data.pop("panel_pending", None)
+        await update.effective_message.reply_text(
+            f"✅ عکس دریافت شد و برای حساب متصل ثبت شد (شناسه کار: {task_id})."
+        )
+    except Exception as exc:
+        logger.exception("Profile photo upload failed")
+        await update.effective_message.reply_text("❌ دریافت عکس انجام نشد: " + str(exc)[:160])
 
 
 async def ai_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1751,7 +1782,23 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "profile_bio":
         await query.edit_message_text("📝 دستور را در سلف‌بات بفرست:\n.بیو متن جدید", reply_markup=back_to("menu_profile"))
     elif data == "profile_photo":
-        await query.edit_message_text("🎨 در سلف‌بات روی یک عکس ریپلای کن و دستور .لوگو را بفرست", reply_markup=back_to("menu_profile"))
+        context.user_data["panel_pending"] = {"kind": "profile_photo", "chat_id": query.from_user.id}
+        try:
+            await context.bot.send_message(
+                query.from_user.id,
+                "🎨 عکس جدید پروفایل را همین‌جا به‌صورت عکس ارسال کن (حداکثر ۴ مگابایت). "
+                "فقط عکس ارسالی برای تغییر عکس پروفایل حساب متصل استفاده می‌شود."
+            )
+            await query.edit_message_text(
+                "منتظر دریافت عکس در گفتگوی خصوصی هلپر هستم.",
+                reply_markup=back_to("menu_profile"),
+            )
+        except Exception:
+            context.user_data.pop("panel_pending", None)
+            await query.edit_message_text(
+                "ابتدا گفتگوی خصوصی هلپر را باز کن و Start بزن.",
+                reply_markup=back_to("menu_profile"),
+            )
     elif data == "profile_copy":
         await query.edit_message_text("برای کپی اطلاعات عمومی: .کپی پروفایل @username یا ریپلای به پیام کاربر", reply_markup=back_to("menu_profile"))
 
@@ -2211,6 +2258,9 @@ def main():
     ))
     application.add_handler(conv)
     application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_message))
+    application.add_handler(MessageHandler(
+        filters.ChatType.PRIVATE & filters.PHOTO, profile_photo_message
+    ))
     application.add_handler(CallbackQueryHandler(button_handler))
     logger.info("Helper Bot started...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
