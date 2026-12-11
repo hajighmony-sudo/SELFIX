@@ -20,6 +20,7 @@ from services.tools import ToolsService
 from services.utility import UtilityService, parse_duration
 from services.ai import AIService, SPECIALISTS
 from services.text_tools import decode_base64, encode_base64, pretty_json, sha256_text, text_statistics
+from services.cloudflare_sync import CloudflareSyncService
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ class SelfBot:
         self.tools = ToolsService(self.client)
         self.utility = UtilityService(self.client)
         self.ai = AIService()
+        self.cloudflare_sync = CloudflareSyncService()
+        self.cloudflare_task = None
 
     def cmd(self, pattern: str):
         return events.NewMessage(outgoing=True, pattern=re.compile(pattern, re.S | re.I))
@@ -919,9 +922,20 @@ class SelfBot:
         except Exception:
             logger.exception("Could not resume saved messaging automations")
         self.timer_task = asyncio.create_task(self.utility.run_timer_worker())
+        if self.cloudflare_sync.enabled:
+            self.cloudflare_task = asyncio.create_task(self.cloudflare_sync.run())
+            logger.info("Cloudflare heartbeat enabled")
         logger.info("SelfBot started as %s (%s)", me.first_name, me.id)
         print(f"✅ سلف روشن: {me.first_name} | {me.id}")
-        await self.client.run_until_disconnected()
+        try:
+            await self.client.run_until_disconnected()
+        finally:
+            tasks = [task for task in (self.cloudflare_task, self.timer_task) if task]
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def run_selfbot(session_string: str = None):
