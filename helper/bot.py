@@ -2142,7 +2142,7 @@ def main():
     application.add_handler(CommandHandler("filterword", filterword_panel_command))
     application.add_handler(MessageHandler(
         filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND & filters.Regex(
-            r"^(?:شروع|پنل|راهنما|ورود|لغو|دوستان|دشمنان|برچسب\\s+|حذف برچسب\\s+|هشدار ورود\\s+|وضعیت گروه\\s+|ضداسپم\\s+|فیلتر واژه\\s+|عضویت اجباری\\s+|مدیریت واژه\\s+|واژه فیلتر\\s+)"
+            r"^(?:شروع|پنل|راهنما|ورود|لغو|دوستان|دشمنان|برچسب\s+|حذف برچسب\s+|هشدار ورود\s+|وضعیت گروه\s+|ضداسپم\s+|فیلتر واژه\s+|عضویت اجباری\s+|مدیریت واژه\s+|واژه فیلتر\s+)"
         ),
         localized_helper_command,
     ))
