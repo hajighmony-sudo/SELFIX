@@ -608,7 +608,8 @@ class SelfBot:
         @c.on(events.NewMessage(outgoing=True, pattern=re.compile(r"^(?!\\.).+", re.S)))
         async def format_outgoing_message(event):
             raw = event.raw_text or ""
-            command_prefix = r"^(?:پنل|panel)(?:\\s|$)"\n            if not raw or raw.startswith(("/", ".")) or re.match(command_prefix, raw, re.I):
+            command_prefix = r"^(?:پنل|panel)(?:\s|$)"
+            if not raw or raw.startswith(("/", ".")) or re.match(command_prefix, raw, re.I):
                 return
             try:
                 me = await c.get_me()
@@ -779,7 +780,7 @@ async def run_selfbot(session_string: str = None):
             text = "\n".join([f"• {i.target_name or i.target_id}" for i in items]) or "خالی"
             await event.edit(f"👀 **فضول‌ها:**\n{text}")
 
-        @c.on(self.cmd(r"^(?:\\.?عضویت اجباری|\\.?forcejoin)\\s+(روشن|خاموش|on|off)(?:\\s+@?([A-Za-z0-9_]{5,32}))?$"))
+        @c.on(self.cmd(r"^(?:\.?عضویت اجباری|\.?forcejoin)\s+(روشن|خاموش|on|off)(?:\s+@?([A-Za-z0-9_]{5,32}))?$"))
         async def force_join_cmd(event):
             me = await c.get_me()
             mode = event.pattern_match.group(1)
