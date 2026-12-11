@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     CLOUDFLARE_API_TOKEN: Optional[str] = None
     CLOUDFLARE_SYNC_INTERVAL_SECONDS: int = 60
 
+    # Optional Go FFmpeg worker for video-note conversion.
+    MEDIA_GO_URL: Optional[str] = None
+    MEDIA_GO_TOKEN: Optional[str] = None
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
