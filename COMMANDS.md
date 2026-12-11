@@ -24,7 +24,7 @@
 | `.تایم منشی 10` | `.secretary delay 10` |
 | `.پاسخ سلام = علیک` | `.ar hello = hi` |
 | `.حذف پاسخ سلام` | `.ardel hello` |
-| `.لیست پاسخ` | `.arlist` |
+| `.لیست پاسخ` (شناسه و نوع تطبیق) | `.arlist` |
 | `.حذف پاسخ ID/کلمه` | `.ardel ID/keyword` |
 | `.نوع پاسخ شامل/دقیق/ابتدا` | `.armatch contains/exact/startswith` |
 | `.پاسخ روشن/خاموش` | `.ar on/off` |
