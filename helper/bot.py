@@ -22,6 +22,8 @@ from database.db import init_db, AsyncSessionLocal
 from database.models import (ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord, UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings, ChatGuard, LockSettings, SelfbotTask, SilenceList)
 from services.groups import GroupsService
 from services.ai import AIService, PROVIDERS
+from services.tools import _safe_calculate, translate_text, current_weather_text
+from services.text_tools import encode_base64, decode_base64, pretty_json, sha256_text, text_statistics
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -370,6 +372,36 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
                 group.force_join = True
                 await session.commit()
             answer = "کانال عضویت اجباری ثبت شد."
+        elif kind == "tool_calculate":
+            if not value or len(value) > 120:
+                raise ValueError("عبارت محاسباتی باید بین ۱ تا ۱۲۰ نویسه باشد")
+            normalized = value.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).replace("٫", ".")
+            result = _safe_calculate(normalized)
+            answer = f"نتیجه محاسبه: {result}"
+        elif kind == "tool_translate":
+            parts = value.split(maxsplit=1)
+            if len(parts) != 2 or not re.fullmatch(r"[a-z]{2,3}", parts[0].lower()):
+                raise ValueError("قالب ترجمه: کد زبان و متن؛ نمونه: en سلام")
+            translated = await translate_text(parts[1], parts[0].lower())
+            answer = "ترجمه:\n" + translated
+        elif kind == "tool_weather":
+            answer = await current_weather_text(value)
+        elif kind == "text_base64_encode":
+            answer = "Base64:\n" + encode_base64(value)
+        elif kind == "text_base64_decode":
+            answer = "متن رمزگشایی‌شده:\n" + decode_base64(value)
+        elif kind == "text_hash":
+            answer = "SHA-256:\n" + sha256_text(value)
+        elif kind == "text_stats":
+            stats = text_statistics(value)
+            answer = (
+                f"تعداد نویسه‌ها: {stats['characters']}\n"
+                f"بدون فاصله: {stats['characters_without_spaces']}\n"
+                f"کلمات: {stats['words']}\n"
+                f"خطوط: {stats['lines']}"
+            )
+        elif kind == "text_json":
+            answer = "JSON قالب‌بندی‌شده:\n" + pretty_json(value)
         elif kind in {"media_url", "media_message_link", "media_video_note_link"}:
             if len(value) > 2048 or not value.startswith(("https://", "http://")):
                 raise ValueError("لینک HTTP یا HTTPS معتبر وارد کن")
@@ -983,6 +1015,68 @@ async def _direct_panel_callback(query, context, data: str):
         await _direct_panel_callback(query, context, "direct:locks:open:" + chat_text)
         return
 
+    if data == "direct:menu:tools":
+        rows = [
+            [button("اطلاعات حساب", "tool:info"), button("پینگ هلپر", "tool:ping")],
+            [button("ماشین‌حساب", "input:tool_calculate"), button("ترجمه", "input:tool_translate")],
+            [button("آب‌وهوا", "input:tool_weather")],
+            [button("ابزارهای متنی", "menu:texttools")],
+            [button("ارز و طلا", "tool:currency")],
+            [button("بازگشت", "back:main")],
+        ]
+        await query.edit_message_text(
+            "جعبه ابزار\n"
+            "اطلاعات از حساب تلگرامی شما در همین گفتگو خوانده می‌شود؛ پینگ، زمان پاسخ درخواست واقعی Bot API را می‌سنجد.\n"
+            "ماشین‌حساب و ابزارهای متن محلی‌اند؛ ترجمه و آب‌وهوا به اینترنت نیاز دارند.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:texttools":
+        rows = [
+            [button("Base64 رمزگذاری", "input:text_base64_encode"), button("Base64 رمزگشایی", "input:text_base64_decode")],
+            [button("SHA-256", "input:text_hash"), button("آمار متن", "input:text_stats")],
+            [button("قالب‌بندی JSON", "input:text_json")],
+            [button("بازگشت", "menu:tools")],
+        ]
+        await query.edit_message_text(
+            "ابزارهای متنی محلی\nمتن فقط برای انجام همان عملیات پردازش می‌شود و در دیتابیس ذخیره نمی‌شود.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:tool:info":
+        user = query.from_user
+        full_name = " ".join(part for part in (user.first_name, user.last_name) if part) or "نامشخص"
+        await query.edit_message_text(
+            "اطلاعات حساب تلگرام\n"
+            f"نام: {full_name}\n"
+            f"شناسه: {user.id}\n"
+            f"نام کاربری: @{user.username if user.username else 'ندارد'}\n"
+            f"زبان کلاینت: {user.language_code or 'نامشخص'}\n"
+            f"حساب ربات: {'بله' if user.is_bot else 'خیر'}",
+            reply_markup=_inline([[button("بازگشت", "menu:tools")]]),
+        )
+        return
+
+    if data == "direct:tool:ping":
+        started = asyncio.get_running_loop().time()
+        await context.bot.send_chat_action(chat_id=owner_id, action="typing")
+        elapsed_ms = (asyncio.get_running_loop().time() - started) * 1000
+        await query.edit_message_text(
+            f"پینگ واقعی Bot API: {elapsed_ms:.0f} ms",
+            reply_markup=_inline([[button("اندازه‌گیری دوباره", "tool:ping")], [button("بازگشت", "menu:tools")]]),
+        )
+        return
+
+    if data == "direct:tool:currency":
+        await query.edit_message_text(
+            "منبع زنده و قابل‌اعتماد نرخ ارز و طلای بازار ایران هنوز پیکربندی نشده است؛ "
+            "برای جلوگیری از نمایش عدد ساختگی، فعلاً قیمتی ارائه نمی‌شود.",
+            reply_markup=_inline([[button("بازگشت", "menu:tools")]]),
+        )
+        return
+
     if data == "direct:menu:media":
         target = int(context.user_data.get("media_target_chat") or owner_id)
         rows = [[button("دانلود از لینک", "media:input:media_url")],
@@ -1056,6 +1150,14 @@ async def _direct_panel_callback(query, context, data: str):
             "unblock_user": "نام کاربری یا شناسه عددی کاربر را برای رفع بلاک بفرست.",
             "silence_add": "شناسه عددی کاربر را برای افزودن به فهرست سکوت بفرست.",
             "silence_remove": "شناسه عددی کاربر را برای حذف از فهرست سکوت بفرست.",
+            "tool_calculate": "عبارت ریاضی را بفرست؛ نمونه: (12 + 8) * 3",
+            "tool_translate": "کد زبان مقصد و متن را بفرست؛ نمونه: en سلام",
+            "tool_weather": "نام شهر را بفرست؛ نمونه: Paris یا Tehran",
+            "text_base64_encode": "متن را برای تبدیل به Base64 بفرست.",
+            "text_base64_decode": "رشته Base64 را برای رمزگشایی بفرست.",
+            "text_hash": "متن را برای محاسبه SHA-256 بفرست.",
+            "text_stats": "متن را برای شمارش نویسه، کلمه و خط بفرست.",
+            "text_json": "رشته JSON را برای اعتبارسنجی و قالب‌بندی بفرست.",
         }
         await _ask_panel_input(query, context, kind, prompts[kind], chat_id=owner_id)
         return
@@ -1186,6 +1288,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "sec_locks": "direct:menu:locks",
         "menu_group": "direct:menu:groups",
         "menu_media": "direct:menu:media",
+        "menu_tools": "direct:menu:tools",
         "menu_ai": "direct:menu:ai",
         "menu_specialist": "direct:menu:specialists",
     }
