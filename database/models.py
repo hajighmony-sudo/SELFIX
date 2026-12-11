@@ -283,3 +283,12 @@ class RuntimeControl(Base):
     id = Column(Integer, primary_key=True, default=1)
     enabled = Column(Boolean, default=True, nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class UserRuntimeControl(Base):
+    """Per-Telegram-account enable switch; the global RuntimeControl remains a kill switch."""
+    __tablename__ = "user_runtime_controls"
+
+    user_id = Column(BigInteger, primary_key=True, index=True, nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
