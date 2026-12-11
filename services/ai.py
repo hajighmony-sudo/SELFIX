@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 PROVIDERS = {
     "gemini": {
         "label": "Gemini",
-        "model": "gemini-3.8-flash",
+        "model": "gemini-3.5-flash",
         "kind": "gemini",
     },
     "chatgpt": {
@@ -307,7 +307,7 @@ class AIService:
                             "model": spec["model"],
                             "messages": messages,
                             "temperature": 0.6,
-                            "max_tokens": 2048,
+                            **({"max_completion_tokens": 2048} if provider == "chatgpt" else {"max_tokens": 2048}),
                         },
                     ) as response:
                         payload = await response.json(content_type=None)
