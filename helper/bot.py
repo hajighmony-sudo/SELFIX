@@ -320,7 +320,16 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
     kind = pending.get("kind")
     chat_id = int(pending.get("chat_id") or owner_id)
     try:
-        if kind in {"profile_name", "profile_bio"}:
+        if kind == "profile_copy":
+            target = value.strip()
+            if not re.fullmatch(r"(?:@?[A-Za-z0-9_]{5,32}|[0-9]{5,20})", target):
+                raise ValueError("یوزرنیم یا شناسه عددی معتبر وارد کن")
+            task = await _enqueue_selfbot_task(
+                owner_id, owner_id, "selfbot_command",
+                {"command": ".کپی پروفایل " + target},
+            )
+            answer = f"درخواست کپی پروفایل ثبت شد (شناسه کار: {task})."
+        elif kind in {"profile_name", "profile_bio"}:
             limit = 64 if kind == "profile_name" else 70
             if not value or len(value) > limit:
                 raise ValueError(f"متن باید بین ۱ تا {limit} نویسه باشد")
@@ -1328,6 +1337,7 @@ async def _direct_panel_callback(query, context, data: str):
         prompts = {
             "profile_name": "نام جدید پروفایل را بفرست (حداکثر ۶۴ نویسه).",
             "profile_bio": "بیوی جدید پروفایل را بفرست (حداکثر ۷۰ نویسه).",
+            "profile_copy": "یوزرنیم یا شناسه عددی فرد را برای کپی اطلاعات عمومی پروفایل بفرست.",
             "secretary_text": "متن جدید منشی را بفرست.",
             "secretary_delay": "تأخیر منشی را به ثانیه (۰ تا ۳۰۰) بفرست.",
             "auto_reply": "پاسخ را به شکل «کلمه = متن پاسخ» بفرست.",
@@ -1465,6 +1475,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     direct_routes = {
         "profile_name": "direct:input:profile_name",
         "profile_bio": "direct:input:profile_bio",
+        "profile_copy": "direct:input:profile_copy",
         "msg_secretary": "direct:menu:secretary",
         "msg_autoreply": "direct:menu:autoreply",
         "msg_autoseen": "direct:menu:seen",
@@ -1511,6 +1522,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "lock_gif": "direct:menu:locks",
         "lock_forward": "direct:menu:locks",
         "lock_pv": "direct:menu:locks",
+        "act_none": "direct:action:none",
     }
     if data in direct_routes:
         await _direct_panel_callback(query, context, direct_routes[data])
@@ -1949,6 +1961,20 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception as exc:
             logger.exception("Could not enqueue active-device request")
             await query.edit_message_text("❌ ثبت درخواست دستگاه‌ها انجام نشد: " + str(exc)[:180], reply_markup=back_main())
+    elif data == "panel_help":
+        await query.edit_message_text(
+            "📚 راهنمای پنل SELFIX\n\n"
+            "تمام تنظیمات مدیریتی از دکمه‌های همین پنل انجام می‌شود.\n"
+            "• پروفایل: نام، بیو، ساعت زنده، لوگو و کپی پروفایل\n"
+            "• پیام‌رسانی: منشی، پاسخ خودکار، سین، ریکشن، اکشن و قالب متن\n"
+            "• امنیت: نگهبان، قفل‌ها، بلاک، سکوت و هشدار ورود\n"
+            "• گروه‌ها: ضداسپم، فیلتر واژه، عضویت اجباری و فهرست مدیران\n"
+            "• رسانه: دانلود لینک، دانلود پیام تلگرام و تبدیل ویدیوگرد\n"
+            "• ابزارها: ترجمه، محاسبه، پینگ، ارز/طلا، بازی و ابزار متن\n\n"
+            "هرجا محدودیت مجوز، نیاز به نشست شخصی یا قابلیت درحال‌توسعه وجود داشته باشد، "
+            "پنل همان‌جا اعلام می‌کند. نتیجه بازی‌های تلگرام تصادفی است.",
+            reply_markup=main_menu(),
+        )
     elif data == "self_status":
         session = await login_manager.get_session(query.from_user.id)
         status = "🟢 نشست ذخیره‌شده موجود است" if session else "🔴 نشست ذخیره‌شده‌ای وجود ندارد"
