@@ -17,6 +17,8 @@
 | `.ساعت خاموش` | `.clock off` |
 | `.ساعت فرمت ساعت/ثانیه/تاریخ/شمسی/شمسی‌کامل` | `.clock format time/seconds/date/jalali/jalali_seconds` |
 | `.ساعت وضعیت` | `.clock status` |
+| `.اکشن تایپ/ویس/گرد/ویدیوگرد/عکس/ویدیو/سند/استیکر/خاموش` | `.action typing/voice/round/photo/video/doc/sticker/off` |
+| `.فرمت بولد/ایتالیک/زیرخط/خطخورده/مونو/کد/اسپویلر/عادی` | `.format bold/italic/underline/strike/code/spoiler/normal` |
 
 ---
 
