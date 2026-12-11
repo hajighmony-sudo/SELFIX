@@ -10,6 +10,12 @@ class UtilityTests(unittest.TestCase):
     def test_parse_seconds(self):
         self.assertEqual(parse_duration("15s"), 15)
 
+    def test_parse_persian_duration_units_and_digits(self):
+        self.assertEqual(parse_duration("۳۰ثانیه"), 30)
+        self.assertEqual(parse_duration("۲۵دقیقه"), 1500)
+        self.assertEqual(parse_duration("۱ساعت۳۰دقیقه"), 5400)
+        self.assertEqual(parse_duration("۲روز۳ساعت"), 183600)
+
     def test_rejects_malformed_duration(self):
         for value in ("", "10", "1mgarbage", "1h-2m"):
             with self.subTest(value=value), self.assertRaises(ValueError):
