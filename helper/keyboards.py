@@ -19,7 +19,7 @@ def main_menu():
         [_btn("🛡 امنیت و محافظت", "menu_security"), _btn("👥 گروه و کانال", "menu_group")],
         [_btn("📥 رسانه و دانلود", "menu_media"), _btn("🧰 جعبه ابزار", "menu_tools")],
         [_btn("🤖 هوش مصنوعی", "menu_ai"), _btn("🧠 متخصص‌ها", "menu_specialist")],
-        [_btn("🔌 اتصال و وضعیت سلف", "self_status"), _btn("📱 دستگاه‌های فعال", "self_devices")],
+        [_btn("🔌 اتصال و وضعیت سلف", "self_status")],
         [_btn("📚 راهنما و وضعیت قابلیت‌ها", "panel_help")],
     ])
 
