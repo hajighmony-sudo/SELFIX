@@ -190,6 +190,42 @@ class AutomationSettings(Base):
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
 
+class AISettings(Base):
+    """Owner-controlled AI feature switch and active provider."""
+    __tablename__ = "ai_settings"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, unique=True, index=True, nullable=False)
+    active_provider = Column(String(24), nullable=True)
+    enabled = Column(Boolean, default=False, nullable=False)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class AIProviderKey(Base):
+    """Encrypted provider API credentials; plaintext keys are never persisted."""
+    __tablename__ = "ai_provider_keys"
+    __table_args__ = (UniqueConstraint("user_id", "provider", name="uq_ai_user_provider"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    provider = Column(String(24), nullable=False)
+    encrypted_api_key = Column(Text, nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class AIConversationMessage(Base):
+    """Short, owner-scoped conversation history for each Telegram chat."""
+    __tablename__ = "ai_conversation_messages"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    chat_id = Column(BigInteger, index=True, nullable=False)
+    role = Column(String(16), nullable=False)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=func.now())
+
+
 class LoginAlertSettings(Base):
     """Owner-controlled notifications for newly authorized Telegram sessions."""
     __tablename__ = "login_alert_settings"
