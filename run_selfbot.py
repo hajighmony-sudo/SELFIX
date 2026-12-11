@@ -37,10 +37,9 @@ async def main():
 
         session_string = await login_manager.get_session(settings.OWNER_ID)
         if not session_string:
-            print("❌ سشن فعالی پیدا نشد.")
-            print("۱. اول ربات هلپر رو اجرا کن: python run_helper.py")
-            print("۲. داخل ربات هلپر دستور /login رو بزن و لاگین کن")
-            return
+            logger.info("No active Telegram session yet; waiting for QR login from the helper bot.")
+            await asyncio.sleep(5)
+            continue
 
         try:
             print("✅ سشن پیدا شد، در حال اتصال...")
