@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 import re
-from telethon import TelegramClient, events, types
+from telethon import TelegramClient, events, functions, types
 from telethon.sessions import StringSession
 from sqlalchemy import select
 from config.settings import settings
@@ -104,8 +104,9 @@ class SelfBot:
                 result = await c(functions.account.GetAuthorizationsRequest())
                 authorizations = list(getattr(result, "authorizations", []) or [])
                 authorizations.sort(
-                    key=lambda item: (not bool(getattr(item, "current", False)),
-                                      getattr(item, "date_active", None) or datetime.min),
+                    key=lambda item: (bool(getattr(item, "current", False)),
+                                      getattr(item, "date_active", None).timestamp()
+                                      if getattr(item, "date_active", None) else 0),
                     reverse=True,
                 )
                 lines = ["📱 نشست‌ها و دستگاه‌های حساب", ""]
