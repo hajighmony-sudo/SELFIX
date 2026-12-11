@@ -1508,19 +1508,26 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="Markdown",
         )
     elif data.startswith("act_"):
+        # Legacy action buttons must change the persisted setting directly;
+        # showing a command without applying it made these controls appear broken.
         action_names = {
-            "act_typing": "typing", "act_voice": "voice", "act_round": "round",
-            "act_photo": "photo", "act_video": "video", "act_doc": "doc",
-            "act_sticker": "sticker", "act_game": "game",
+            "act_typing": "typing",
+            "act_voice": "record_voice",
+            "act_round": "record_round",
+            "act_photo": "upload_photo",
+            "act_video": "upload_video",
+            "act_doc": "upload_document",
+            "act_sticker": "choose_sticker",
+            "act_game": "game",
         }
         if data == "act_online":
-            command = ".آنلاین روشن یا .آنلاین خاموش"
-        else:
-            command = ".اکشن " + action_names.get(data, "off")
-        await query.edit_message_text(
-            "دستور را در گفتگوی سلف‌بات ارسال کن:\n" + command,
-            reply_markup=action_menu(),
-        )
+            await _direct_panel_callback(query, context, "direct:menu:online")
+            return
+        action = action_names.get(data)
+        if action is None:
+            await query.edit_message_text("اکشن ناشناخته است.", reply_markup=action_menu())
+            return
+        await _direct_panel_callback(query, context, "direct:action:" + action)
     elif data == "msg_textformat":
         await query.edit_message_text(
             "✍️ قالب‌بندی پیام‌های خروجی:\n"
