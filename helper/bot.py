@@ -656,6 +656,16 @@ async def _direct_panel_callback(query, context, data: str):
     def button(label, value):
         return InlineKeyboardButton(label, callback_data="direct:" + value)
 
+    if data == "direct:back:main":
+        await query.edit_message_text("🎛 پنل اصلی", reply_markup=main_menu())
+        return
+    if data == "direct:back:messaging":
+        await query.edit_message_text("💬 پیام‌رسانی", reply_markup=messaging_menu())
+        return
+    if data == "direct:back:security":
+        await query.edit_message_text("🛡 امنیت", reply_markup=security_menu())
+        return
+
     if data == "direct:menu:secretary":
         s = await _user_settings(owner_id)
         enabled = bool(s and s.secretary_enabled)
@@ -875,10 +885,20 @@ async def _direct_panel_callback(query, context, data: str):
         return
 
     if data == "direct:menu:ai":
-        rows = [[button("پرسش از مدل فعال", "ai:prompt")],
-                [button("وضعیت اتصال", "ai:status"), button("خاموش‌کردن", "ai:disable")],
-                [button("بازگشت", "back:main")]]
-        await query.edit_message_text("هوش مصنوعی اختیاری است؛ هزینه و سیاست هر سرویس‌دهنده جداگانه است.", reply_markup=_inline(rows))
+        rows = [
+            [InlineKeyboardButton("اتصال Gemini", callback_data="ai_provider_gemini"),
+             InlineKeyboardButton("اتصال ChatGPT", callback_data="ai_provider_chatgpt")],
+            [InlineKeyboardButton("اتصال DeepSeek", callback_data="ai_provider_deepseek"),
+             InlineKeyboardButton("اتصال Grok", callback_data="ai_provider_grok")],
+            [button("پرسش از مدل فعال", "ai:prompt")],
+            [button("متخصص‌ها", "menu:specialists")],
+            [button("وضعیت اتصال", "ai:status"), button("خاموش‌کردن", "ai:disable")],
+            [button("بازگشت", "back:main")],
+        ]
+        await query.edit_message_text(
+            "هوش مصنوعی اختیاری است. هر سرویس کلید و سهمیه مستقل دارد؛ متن درخواست برای ارائه‌دهنده انتخاب‌شده ارسال می‌شود.",
+            reply_markup=_inline(rows),
+        )
         return
 
     if data.startswith("direct:ai:prompt"):
