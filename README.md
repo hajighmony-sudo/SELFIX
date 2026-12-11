@@ -150,3 +150,7 @@ docker compose --profile media-go up -d --build
 ```
 
 Worker فقط در شبکه داخلی Compose در دسترس است، احراز هویت Bearer دارد، فایل ورودی/خروجی را به ۱۰۰ مگابایت و مدت ویدیو را به ۶۰ ثانیه محدود می‌کند و فایل‌های موقت را پاک می‌کند. Cloudflare Worker جایگزین این پردازش FFmpeg نیست.
+
+
+## راه‌اندازی سریع
+برای راه‌اندازی از صفر، فایل [START_HERE_FA.md](START_HERE_FA.md) را دنبال کن. این راهنما تنظیمات .env، اجرای Docker Compose، اتصال QR، فعال‌سازی Inline Mode و انتخاب بین Python Polling و Cloudflare Webhook را توضیح می‌دهد.
