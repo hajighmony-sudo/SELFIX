@@ -23,14 +23,11 @@
 | `.متن منشی ...` | `.secretary text ...` |
 | `.تایم منشی 10` | `.secretary delay 10` |
 | `.پاسخ سلام = علیک` | `.ar hello = hi` |
-| `.حذف پاسخ سلام` | `.ardel hello` |
 | `.لیست پاسخ` (شناسه و نوع تطبیق) | `.arlist` |
 | `.حذف پاسخ ID/کلمه` | `.ardel ID/keyword` |
 | `.نوع پاسخ شامل/دقیق/ابتدا` | `.armatch contains/exact/startswith` |
 | `.پاسخ روشن/خاموش` | `.ar on/off` |
 | `.پاکسازی پاسخ` | `.arclear` |
-| `.نوع پاسخ شامل\|\u062fقیق` | `.armatch contains\|exact` |
-| `.پاسخ روشن` / `.پاسخ خاموش` | `.ar on` / `.ar off` |
 | `.سین روشن` / `.سین خاموش` | `.seen on` / `.seen off` |
 | `.ریکشن روشن` / `.ریکشن خاموش` | `.react on` / `.react off` |
 | `.ریکشن ایموجی 🔥` | `.react emoji 🔥` |
