@@ -22,7 +22,6 @@ def main_menu():
         [_btn("🤖 هوش مصنوعی AI", "menu_ai")],
         [_btn("🧠 متخصص", "menu_specialist")],
         [_btn("🔌 اتصال حساب / وضعیت نشست", "self_status")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
@@ -158,20 +157,18 @@ def tools_menu():
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▲", "menu_tools")],
         [
-            _btn("🔍 سرچ", "tool_search"),
             _btn("🌐 ترجمه", "tool_translate"),
+            _btn("🧮 ماشین‌حساب", "tool_calc"),
         ],
         [
             _btn("📶 پینگ", "tool_ping"),
             _btn("📋 اطلاعات", "tool_info"),
         ],
         [
-            _btn("👤 حسابگر", "tool_calc"),
-            _btn("💵 ارز", "tool_currency"),
+            _btn("💵 ارز و طلا", "tool_currency"),
+            _btn("🌦 آب‌وهوا", "tool_weather"),
         ],
-        [_btn("🌦 آب‌وهوا", "tool_weather")],
-        [_btn("🎮 بازی‌های تلگرام", "tool_cheat")],
-        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🧰 ابزارهای متنی", "menu:texttools")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
