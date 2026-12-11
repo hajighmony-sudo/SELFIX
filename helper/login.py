@@ -19,6 +19,7 @@ class LoginManager:
 
     async def start_login(self, user_id: int, phone: str):
         """شروع لاگین - ارسال کد به شماره"""
+        await self.cancel_login(user_id)
         try:
             client = TelegramClient(
                 StringSession(),
@@ -80,6 +81,19 @@ class LoginManager:
         except Exception as e:
             logger.error(f"verify_password error: {e}")
             return False, f"❌ رمز نادرست یا خطا: {e}", None
+
+    async def cancel_login(self, user_id: int):
+        """Disconnect and discard a pending login without touching saved sessions."""
+        data = self._pending.pop(user_id, None)
+        if not data:
+            return False
+        client = data.get("client")
+        if client is not None:
+            try:
+                await client.disconnect()
+            except Exception:
+                logger.warning("Could not disconnect pending login", exc_info=True)
+        return True
 
     async def _save_session(self, user_id: int, phone: str, session_string: str):
         async with AsyncSessionLocal() as session:
