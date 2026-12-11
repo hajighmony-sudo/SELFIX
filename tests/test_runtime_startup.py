@@ -12,45 +12,55 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
         async def initialize_database():
             calls.append("database")
 
-        async def get_session(owner_id):
-            calls.append(("session", owner_id))
-            return None
+        async def get_active_sessions():
+            calls.append("sessions")
+            return {}
+
+        async def stop_after_poll(_seconds):
+            raise asyncio.CancelledError
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
-            runtime, "is_runtime_enabled", side_effect=[True, False]
-        ), patch.object(runtime.login_manager, "get_session", side_effect=get_session), patch.object(
-            runtime, "run_selfbot", new_callable=AsyncMock
-        ) as start_client, patch.object(
-            runtime.asyncio, "sleep", side_effect=asyncio.CancelledError
+            runtime, "is_runtime_enabled", side_effect=[True]
+        ), patch.object(
+            runtime.login_manager, "get_active_sessions", side_effect=get_active_sessions
+        ), patch.object(runtime, "run_selfbot", new_callable=AsyncMock) as start_client, patch.object(
+            runtime.asyncio, "sleep", side_effect=stop_after_poll
         ):
             with self.assertRaises(asyncio.CancelledError):
                 await runtime.main()
 
-        self.assertEqual(calls, ["database", ("session", runtime.settings.OWNER_ID)])
+        self.assertEqual(calls, ["database", "sessions"])
         start_client.assert_not_awaited()
 
-    async def test_existing_session_starts_client_after_database_initialization(self):
+    async def test_existing_sessions_are_started_after_database_initialization(self):
         calls = []
+        owner_id = runtime.settings.OWNER_ID
 
         async def initialize_database():
             calls.append("database")
 
-        async def get_session(owner_id):
-            calls.append("session")
-            return "test-session"
+        async def get_active_sessions():
+            calls.append("sessions")
+            return {owner_id: "test-session"}
 
         async def start_client(*, session_string):
             calls.append(("client", session_string))
 
+        async def yield_then_stop(_seconds):
+            await asyncio.sleep(0)
+            raise asyncio.CancelledError
+
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
-            runtime, "is_runtime_enabled", side_effect=[True, False, False]
-        ), patch.object(runtime.login_manager, "get_session", side_effect=get_session), patch.object(
+            runtime, "is_runtime_enabled", side_effect=[True]
+        ), patch.object(
+            runtime.login_manager, "get_active_sessions", side_effect=get_active_sessions
+        ), patch.object(
             runtime, "run_selfbot", side_effect=start_client
-        ), patch.object(runtime.asyncio, "sleep", side_effect=asyncio.CancelledError):
+        ), patch.object(runtime.asyncio, "sleep", side_effect=yield_then_stop):
             with self.assertRaises(asyncio.CancelledError):
                 await runtime.main()
 
-        self.assertEqual(calls, ["database", "session", ("client", "test-session")])
+        self.assertEqual(calls, ["database", "sessions", ("client", "test-session")])
 
 
 if __name__ == "__main__":
