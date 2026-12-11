@@ -369,6 +369,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data == "back_main":
         await query.edit_message_text("🎛 **پنل اصلی**", reply_markup=main_menu(), parse_mode="Markdown")
     elif data == "menu_ai":
+        context.user_data.pop("awaiting_ai_key", None)
         await query.edit_message_text(
             "🤖 **هوش مصنوعی (اختیاری)**\\nیکی از سرویس‌ها را انتخاب کن. برای هر سرویس باید کلید API اختصاصی خودت را وارد کنی. "
             "کلید فقط در همین گفتگوی خصوصی دریافت، رمزنگاری و سپس پیام ورودی حذف می‌شود.",
