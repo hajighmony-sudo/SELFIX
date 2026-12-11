@@ -1242,6 +1242,10 @@ class SelfBot:
                 await asyncio.gather(*tasks, return_exceptions=True)
             await self.profile.pause_runtime()
             await self.messaging.pause_runtime()
+            try:
+                await self.client.disconnect()
+            except Exception:
+                logger.warning("Selfbot client disconnect failed during shutdown", exc_info=True)
 
 
 async def run_selfbot(session_string: str = None):
