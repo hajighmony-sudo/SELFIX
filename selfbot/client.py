@@ -69,7 +69,7 @@ class SelfBot:
         # ---- خاموشی سراسری ----
         @c.on(self.cmd(r"^\.خاموشی$"))
         async def shutdown_handler(event):
-            await event.edit("⛔️ خاموشی سراسری فعال شد؛ فعالیت ربات و سلف متوقف شد. برای روشن‌کردن، در ربات هلپر /start را بفرست.")
+            await event.edit("⏸ سلف همین حساب خاموش شد؛ حساب‌های دیگر تغییری نمی‌کنند. برای روشن‌کردن دوباره /start را در ربات هلپر بفرست.")
             await set_runtime_enabled(False, self.owner_id)
 
         # ---- پنل ----
