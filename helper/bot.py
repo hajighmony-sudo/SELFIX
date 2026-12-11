@@ -143,6 +143,7 @@ async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, pay
         allowed_prefixes = (
             ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
             ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
+            ".تگ ادمین",
         )
         if command != ".devices" and not command.startswith(allowed_prefixes):
             raise ValueError("فرمان سلف‌بات مجاز نیست")
@@ -1182,11 +1183,15 @@ async def _direct_panel_callback(query, context, data: str):
     if data.startswith("direct:group:admins:"):
         chat_id = int(data.rsplit(":", 1)[1])
         try:
-            admins = await context.bot.get_chat_administrators(chat_id)
-            names = [getattr(item.user, "full_name", None) or str(item.user.id) for item in admins if not item.user.is_bot]
-            await query.edit_message_text("مدیران گروه:\n" + ("\n".join("• " + name for name in names[:50]) if names else "مدیری پیدا نشد."))
+            task_id = await _enqueue_selfbot_task(
+                owner_id, chat_id, "selfbot_command", {"command": ".تگ ادمین"}
+            )
+            await query.edit_message_text(
+                f"درخواست فهرست/تگ مدیران با نشست شخصی در گروه ثبت شد (شناسه کار: {task_id}). "
+                "فقط مدیران غیرربات در خروجی ذکر می‌شوند."
+            )
         except Exception as exc:
-            await query.edit_message_text("دریافت فهرست مدیران ممکن نشد؛ ربات باید در گروه دسترسی لازم داشته باشد. " + str(exc)[:120])
+            await query.edit_message_text("ثبت درخواست مدیران ناموفق بود: " + str(exc)[:140])
         return
 
     if data == "direct:menu:locks":
