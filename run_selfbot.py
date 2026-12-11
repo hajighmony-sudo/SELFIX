@@ -19,6 +19,11 @@ logging.basicConfig(
 
 
 async def main():
+    if not settings.API_ID or not settings.API_HASH:
+        print("⚙️ API_ID و API_HASH تنظیم نشده‌اند؛ ربات هلپر می‌تواند جداگانه اجرا شود.")
+        print("برای اتصال حساب شخصی، این دو مقدار را فقط در فایل .env محیط اجرا تنظیم کنید.")
+        return
+
     # The helper and selfbot are separate processes. Ensure the shared schema
     # exists even when the selfbot is started before the helper bot.
     await init_db()
