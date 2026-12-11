@@ -2,7 +2,7 @@
 پنل شیشه‌ای SELFIX — تمام بخش‌های مدیریت از داخل هلپر
 دکمه‌ها فقط به مسیرهایی متصل‌اند که handler دارند یا وضعیت محدودیتشان را صریح نشان می‌دهند.
 """
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
 
 
 def _btn(text: str, data: str):
@@ -179,3 +179,17 @@ def specialist_menu():
         [_btn("🧩 عمومی", "specialist_general")],
         [_btn("🔙 منوی اصلی", "back_main")],
     ])
+
+
+def dashboard_menu(is_admin: bool = False):
+    """Classic persistent Telegram reply-keyboard dashboard."""
+    rows = [
+        [KeyboardButton("🧩 پنل امکانات"), KeyboardButton("🔗 اتصال سلف")],
+        [KeyboardButton("📊 وضعیت سلف"), KeyboardButton("📚 راهنما")],
+    ]
+    if is_admin:
+        rows.insert(0, [KeyboardButton("➕ افزودن کاربر"), KeyboardButton("👥 مدیریت کاربران")])
+    return ReplyKeyboardMarkup(
+        rows, resize_keyboard=True, is_persistent=True,
+        input_field_placeholder="یک بخش از داشبورد را انتخاب کن…",
+    )
