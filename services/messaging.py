@@ -34,6 +34,7 @@ class MessagingService:
         self._online_task = None
         self._action_task = None
         self._running_online = False
+        self._secretary_last_sent = {}
 
     # ---------- Secretary ----------
     async def set_secretary(self, user_id: int, enabled: bool = None, text: str = None, delay: int = None):
@@ -53,14 +54,30 @@ class MessagingService:
             return s
 
     async def handle_secretary(self, event):
-        if event.is_private and not event.out:
-            me = await self.client.get_me()
-            async with AsyncSessionLocal() as session:
-                result = await session.execute(select(UserSettings).where(UserSettings.user_id == me.id))
-                s = result.scalar_one_or_none()
-                if s and s.secretary_enabled:
-                    await asyncio.sleep(s.secretary_delay or 10)
-                    await event.reply(s.secretary_text or "سلام، فعلاً آنلاین نیستم.")
+        if not event.is_private or event.out:
+            return
+        sender = await event.get_sender()
+        if not sender or getattr(sender, "bot", False):
+            return
+        me = await self.client.get_me()
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == me.id))
+            obj = result.scalar_one_or_none()
+            if not obj or not obj.secretary_enabled:
+                return
+            delay = max(0, min(int(obj.secretary_delay or 10), 300))
+            reply_text = obj.secretary_text or "سلام، فعلاً آنلاین نیستم."
+        await asyncio.sleep(delay)
+        now = asyncio.get_running_loop().time()
+        chat_id = event.chat_id
+        last_sent = self._secretary_last_sent.get(chat_id, 0)
+        if now - last_sent < max(delay, 10):
+            return
+        self._secretary_last_sent[chat_id] = now
+        try:
+            await event.reply(reply_text)
+        except Exception:
+            logger.debug("Secretary reply failed", exc_info=True)
 
     # ---------- Auto Reply ----------
     async def add_auto_reply(self, user_id: int, keyword: str, reply: str, match_type: str = "contains"):
