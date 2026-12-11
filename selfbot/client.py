@@ -982,6 +982,16 @@ class SelfBot:
                     ok, detail = await self.media.video_note_from_message_link(
                         payload.get("url", ""), chat_id=chat_id
                     )
+                elif task_type in {"user_block", "user_unblock"}:
+                    target = payload.get("target", "")
+                    entity = await self.client.get_entity(int(target) if str(target).isdigit() else target)
+                    if task_type == "user_block":
+                        await self.security.block_user(entity)
+                        detail = "کاربر بلاک شد"
+                    else:
+                        await self.security.unblock_user(entity)
+                        detail = "بلاک کاربر برداشته شد"
+                    ok = True
                 else:
                     detail = "نوع کار ناشناخته است"
             except Exception as exc:
