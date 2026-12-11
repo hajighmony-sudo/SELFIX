@@ -66,6 +66,7 @@ def messaging_menu():
             _btn("⚡ اکشن", "msg_action"),
             _btn("✍️ حالت متن", "msg_textformat"),
         ],
+        [_btn("🟢 همیشه آنلاین", "msg_online")],
 
         [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
         [_btn("👥 گروه و کانال ▼", "menu_group")],
