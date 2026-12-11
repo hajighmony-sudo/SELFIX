@@ -235,6 +235,13 @@ export default {
     }
 
     try {
+      if (Number.isInteger(update.update_id)) {
+        const previous = await env.DB.prepare(
+          "SELECT update_id FROM selfix_bot_updates WHERE update_id = ? LIMIT 1"
+        ).bind(update.update_id).first();
+        if (previous) return json({ ok: true, duplicate: true });
+      }
+
       if (update.message) await handleMessage(update, env);
       else if (update.callback_query) await handleCallback(update, env);
 
