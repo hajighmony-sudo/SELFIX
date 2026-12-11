@@ -8,7 +8,7 @@ import re
 from telegram import Update, InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler, MessageHandler, InlineQueryHandler,
-    ContextTypes, filters, ConversationHandler
+    ContextTypes, filters, ConversationHandler, ApplicationHandlerStop, TypeHandler
 )
 from config.settings import settings
 from helper.login import login_manager
@@ -24,6 +24,7 @@ from services.groups import GroupsService
 from services.ai import AIService, PROVIDERS
 from services.tools import _safe_calculate, translate_text, current_weather_text
 from services.text_tools import encode_base64, decode_base64, pretty_json, sha256_text, text_statistics
+from services.runtime_control import is_runtime_enabled, set_runtime_enabled
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -185,6 +186,37 @@ def _is_owner(user_id):
     return user_id == settings.OWNER_ID
 
 
+async def runtime_gate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """While globally disabled, accept only the owner's /start and .خاموشی."""
+    if await is_runtime_enabled():
+        return
+    user = update.effective_user
+    if user is None or not _is_owner(user.id):
+        raise ApplicationHandlerStop
+
+    message = update.effective_message
+    raw = (message.text or "").strip() if message else ""
+    if re.fullmatch(r"/start(?:@[A-Za-z0-9_]+)?(?:\\s+.*)?", raw, re.I) or raw == ".خاموشی":
+        return
+
+    if update.callback_query:
+        await update.callback_query.answer("سیستم در حالت خاموشی است؛ برای روشن‌کردن /start را بفرست.", show_alert=True)
+    elif update.inline_query:
+        await update.inline_query.answer([], cache_time=0, is_personal=True)
+    elif message:
+        await message.reply_text("⛔️ سیستم خاموش است. برای راه‌اندازی مجدد فقط /start را در گفتگوی خصوصی ربات بفرست.")
+    raise ApplicationHandlerStop
+
+
+async def shutdown_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id):
+        return
+    await set_runtime_enabled(False)
+    await update.effective_message.reply_text(
+        "⛔️ خاموشی سراسری فعال شد. ربات و سلف متوقف شدند. برای روشن‌کردن، /start را همین‌جا بفرست."
+    )
+
+
 async def inline_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Expose the same owner-only helper panel through Telegram inline mode."""
     query = update.inline_query
@@ -213,12 +245,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(user.id):
         await update.message.reply_text("⛔️ شما دسترسی ندارید.")
         return
+    if update.effective_chat.type != "private":
+        await update.message.reply_text("برای روشن‌کردن سیستم، /start را در گفتگوی خصوصی ربات بفرست.")
+        return
+    await set_runtime_enabled(True)
     await update.message.reply_text(
-        f"سلام {user.first_name} 👋\n\nبه **پنل سلف‌بات VTR** خوش اومدی.\nبرای لاگین سلف: /login",
+        f"سلام {user.first_name} 👋\n\n✅ ربات و سلف دوباره فعال شدند.\nبه **پنل سلف‌بات VTR** خوش اومدی.\nبرای لاگین سلف: /login",
         reply_markup=main_menu(),
         parse_mode="Markdown"
     )
-
 
 async def panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
@@ -1891,8 +1926,11 @@ def main():
         },
         fallbacks=[CommandHandler("cancel", login_cancel)],
     )
+    # Global standby gate must run before all regular handlers.
+    application.add_handler(TypeHandler(Update, runtime_gate), group=-1)
     application.add_handler(InlineQueryHandler(inline_panel))
     application.add_handler(CommandHandler("start", start))
+    application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.Regex(r"^\\.خاموشی$"), shutdown_command))
     application.add_handler(CommandHandler("panel", panel_command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("friends", friends_command))
