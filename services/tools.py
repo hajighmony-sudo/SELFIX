@@ -98,41 +98,14 @@ class ToolsService:
 
     async def send_rigged_dice(self, chat_id, game: str = "dice", target: int = None, reply_to=None):
         """
-        تقلب مثل Self1sazbot / VTR:
-        - `.تاس 6` → فقط تاس ۶ (بقیه حذف می‌شود، کاربر فقط یک نتیجه می‌بیند)
-        - `.بولینگ` → همه ۶ پین (بهترین)
-        تلگرام API عدد را از سمت کلاینت قبول نمی‌کند؛ این تابع تا ۳۰ بار ارسال+حذف می‌کند تا value درست بیاید.
+        Backward-compatible name. Telegram determines dice results randomly;
+        send exactly one roll and never retry/delete messages to force a value.
+        The target argument is accepted only for compatibility and is ignored.
         """
         pair = GAMES.get(game) or GAMES.get(str(game).lower()) or GAMES["dice"]
-        emoji, default_good = pair
+        emoji, _ = pair
         if target is not None:
-            target = _to_int(target)
-            # محدوده value تاس/بازی: 1..6 (فوتبال 1..5)
-            lo, hi = (1, 5) if emoji == "⚽" else (1, 6)
-            if not (lo <= target <= hi):
-                target = max(lo, min(hi, target))
-            good = {target}
-        else:
-            good = set(default_good)
-
-        # تلاش تا نتیجهی در good بیاید — فقط همان یکی در چت می‌ماند
-        for attempt in range(30):
-            msg = await self.client.send_file(
-                chat_id,
-                InputMediaDice(emoticon=emoji),
-                reply_to=reply_to,
-            )
-            val = getattr(getattr(msg, "media", None), "value", None) or 0
-            if val in good:
-                return msg
-            try:
-                await msg.delete()
-            except Exception:
-                pass
-            # کمی تأخیر برای کاهش فلاد / سرعت بیشتر از نسخه‌های قبل
-            await asyncio.sleep(0.85 if attempt < 10 else 1.15)
-
-        # اگر نشد: یکبار دیگه بفرست (بدون تضمین نتیجه)
+            logger.info("Ignoring requested dice target; Telegram controls random results")
         return await self.client.send_file(
             chat_id,
             InputMediaDice(emoticon=emoji),
