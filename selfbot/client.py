@@ -911,6 +911,8 @@ class SelfBot:
                     created_text = created.strftime("%Y-%m-%d %H:%M UTC") if created else "نامشخص"
                     current = "🟢 همین نشست" if getattr(auth, "current", False) else "⚪ نشست دیگر"
                     official = "برنامه رسمی" if getattr(auth, "official_app", False) else "برنامه شخص ثالث"
+                    secret_chats = "روشن" if not getattr(auth, "encrypted_requests_disabled", False) else "خاموش"
+                    calls = "روشن" if not getattr(auth, "call_requests_disabled", False) else "خاموش"
                     unconfirmed = " | ⚠️ تأییدنشده" if getattr(auth, "unconfirmed", False) else ""
                     lines.extend([
                         "",
@@ -920,6 +922,8 @@ class SelfBot:
                         f"موقعیت تقریبی: {location}",
                         f"آخرین فعالیت: {last_active_text}",
                         f"تاریخ ایجاد: {created_text}",
+                        f"گفت‌وگوی محرمانه: {secret_chats}",
+                        f"پذیرش تماس: {calls}",
                         current + unconfirmed,
                     ])
                 if len(authorizations) > 12:
