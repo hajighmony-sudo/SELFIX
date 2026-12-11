@@ -234,3 +234,17 @@ class LoginAlertSettings(Base):
     user_id = Column(BigInteger, unique=True, index=True, nullable=False)
     enabled = Column(Boolean, default=True, nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+
+class QuickReply(Base):
+    """Owner-scoped exact-match quick replies."""
+    __tablename__ = "quick_replies"
+    __table_args__ = (UniqueConstraint("user_id", "keyword", name="uq_quick_reply_owner_keyword"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    keyword = Column(String(100), nullable=False)
+    reply_text = Column(Text, nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=func.now())
