@@ -9,9 +9,14 @@
 
 | فارسی | انگلیسی |
 |--------|---------|
-| `.کپی پروفایل` | `.copy` |
-| `.بازگردانی پروفایل` | `.restore` |
-| `.ساعت روشن` / `.ساعت خاموش` | `.clock on` / `.clock off` |
+| `.اسم نام جدید` | `.setname New Name` |
+| `.بیو متن جدید` | `.setbio New bio` |
+| ریپلای عکس + `.لوگو` | `.setphoto` |
+| `.کپی پروفایل @username` یا ریپلای | `.copy @username` |
+| `.ساعت روشن اسم/بیو/هر دو` | `.clock on name/bio/both` |
+| `.ساعت خاموش` | `.clock off` |
+| `.ساعت فرمت ساعت/ثانیه/تاریخ/شمسی/شمسی‌کامل` | `.clock format time/seconds/date/jalali/jalali_seconds` |
+| `.ساعت وضعیت` | `.clock status` |
 
 ---
 
