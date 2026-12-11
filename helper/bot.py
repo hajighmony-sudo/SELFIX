@@ -998,13 +998,21 @@ async def _direct_panel_callback(query, context, data: str):
         return
 
     if data == "direct:menu:action":
-        actions = [("تایپ", "typing"), ("ضبط ویس", "record_voice"), ("ویدیو گرد", "record_round"),
-                   ("ارسال عکس", "upload_photo"), ("ارسال ویدیو", "upload_video"),
-                   ("ارسال سند", "upload_document"), ("انتخاب استیکر", "choose_sticker"),
-                   ("لغو اکشن", "none")]
+        actions = [("⌨️ تایپ", "typing"), ("🎙 ضبط ویس", "record_voice"), ("🎥 ویدیو گرد", "record_round"),
+                   ("🖼 ارسال عکس", "upload_photo"), ("🎞 ارسال ویدیو", "upload_video"),
+                   ("📄 ارسال سند", "upload_document"), ("🎭 انتخاب استیکر", "choose_sticker"),
+                   ("⏹ لغو اکشن", "none")]
         rows = [[button(label, "action:" + value)] for label, value in actions]
         rows.append([button("بازگشت", "back:messaging")])
-        await query.edit_message_text("اکشن انتخابی در پاسخ به پیام ورودی اجرا می‌شود؛ یک‌بار و برای همان گفتگو.", reply_markup=_inline(rows))
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(ActionStatus).where(ActionStatus.user_id == owner_id))
+            current = result.scalar_one_or_none()
+        current_name = current.action_type if current and current.enabled else "خاموش"
+        await query.edit_message_text(
+            "اکشن انتخابی فعلی: " + current_name +
+            "\nبا انتخاب یک گزینه، وضعیت ذخیره می‌شود و روی رویدادهای ورودی واجد شرایط اعمال خواهد شد.",
+            reply_markup=_inline(rows),
+        )
         return
 
     if data == "direct:menu:format":
