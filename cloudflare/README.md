@@ -5,6 +5,8 @@
 - `selfix-cloud-api`: ثبت heartbeat هسته Python و نگهداری وضعیت آن در D1.
 - `selfix-telegram-bot`: دریافت Webhook ربات تلگرام، نمایش پنل و پاسخ به دستورات پایه بدون نیاز به پردازش دائمی Python.
 
+هسته Python در صورت تنظیم `CLOUDFLARE_API_URL` و `CLOUDFLARE_API_TOKEN`، heartbeat کم‌حجم نسخه/وضعیت را به `selfix-cloud-api` می‌فرستد و دکمه «وضعیت Cloudflare» در پنل هلپر آخرین وضعیت را می‌خواند. این ارتباط هیچ نشست تلگرام، پیام، شماره تلفن یا اطلاعات پروفایل را ارسال نمی‌کند. مقدار `CLOUDFLARE_API_TOKEN` باید با Secret به نام `SELFIX_API_TOKEN` روی Worker یکسان باشد. هر دو مقدار فقط در Secret Store میزبان/Cloudflare نگهداری شوند.
+
 ## استقرار خودکار ربات تلگرام
 
 فایل‌های Worker در `cloudflare/telegram/` قرار دارند. GitHub Actions پس از Push روی شاخه `enhance/selfff-stability` آن را روی پلن رایگان Cloudflare مستقر می‌کند و Webhook تلگرام را تنظیم می‌کند.
