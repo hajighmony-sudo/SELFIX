@@ -413,7 +413,7 @@ class SelfBot:
             url = event.pattern_match.group(1)
             if url:
                 ok, msg = await self.media.download_from_url(url, event)
-                await event.edit(msg)
+                await event.edit("✅ دانلود و ارسال شد" if ok else f"❌ {msg[:160]}")
             else:
                 ok, msg = await self.media.download_reply(event)
                 await event.edit(msg)
