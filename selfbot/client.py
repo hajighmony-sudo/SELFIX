@@ -534,6 +534,7 @@ class SelfBot:
         async def format_outgoing_message(event):
             raw = event.raw_text or ""
             command_prefix = (
+                r'^(?:دوست|دشمن|لیست دوست|لیست دشمن|حذف برچسب|پاکسازی دوست|پاکسازی دشمن|جستجو|گزارش|مشخصات رسانه|mediainfo|search|report)(?:\s|$)|'
                 r"^(?:پنل|panel|کپی پروفایل|copy|اسم|setname|بیو|setbio|لوگو|عکس پروفایل|"
                 r"ساعت|clock|منشی|secretary|متن منشی|تایم منشی|پاسخ|ar|لیست پاسخ|arlist|"
                 r"حذف پاسخ|ardel|نوع پاسخ|armatch|پاکسازی پاسخ|arclear|سین|seen|آنلاین|online|"
