@@ -2,9 +2,9 @@ const JSON_HEADERS = {"content-type":"application/json; charset=utf-8","cache-co
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:JSON_HEADERS});}
 function sameSecret(a,b){if(!a||!b||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 async function tg(env,method,payload){const r=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/"+method,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error("Telegram API failed: "+method);return j.result;}
-const b=(text,data)=>({text,callback_data:data});
+const b=(text,data,style="primary")=>({text,callback_data:data,style});
 const kb=(rows)=>({inline_keyboard:rows});
-const back=(to="main")=>kb([[b("↩️ بازگشت","nav:"+to)]]);
+const back=(to="main")=>kb([[b("↩️ بازگشت","nav:"+to,"danger")]]);
 const main=()=>kb([[b("👤 پروفایل","nav:profile"),b("💬 پیام‌رسانی","nav:messaging")],[b("🛡 امنیت و حفاظت","nav:security"),b("👥 گروه و کانال","nav:groups")],[b("📥 رسانه و دانلود","nav:media"),b("🧰 جعبه ابزار","nav:tools")],[b("🤖 هوش مصنوعی AI","nav:ai")],[b("💎 اختصاصی VTR","nav:vtr")],[b("ℹ️ راهنما و وضعیت","nav:help")]]);
 const menus={
  profile:{title:"👤 پروفایل",rows:[[b("🕒 ساعت و منطقه زمانی","profile:clock"),b("📝 متن معرفی پنل","profile:bio")],[b("🎨 ظاهر پنل","profile:theme")],[b("↩️ بازگشت","nav:main")]],body:"تنظیمات نمایشی پنل ربات. تغییر نام، عکس یا بیوی حساب شخصی با Bot API امکان‌پذیر نیست."},
@@ -22,7 +22,7 @@ async function panel(env,chatId,messageId=null,title="SELFIX | پنل مدیری
 }
 async function showMenu(env,chatId,messageId,key){
  const m=menus[key];if(!m)return;
- await tg(env,"editMessageText",{chat_id:chatId,message_id:messageId,text:m.title+"\n\n"+m.body,reply_markup:kb(m.rows)});
+ await tg(env,"editMessageText",{chat_id:chatId,message_id:messageId,text:m.title+"\n\n"+m.body,reply_markup:kb([[b("🟢 "+m.title,"noop","success")],...m.rows])});
 }
 async function setting(env,chatId,key,defaultValue="0"){const r=await env.DB.prepare("SELECT value FROM selfix_settings WHERE chat_id=? AND key=?").bind(String(chatId),key).first();return r?.value??defaultValue;}
 async function setSetting(env,chatId,key,value){await env.DB.prepare("INSERT INTO selfix_settings(chat_id,key,value,updated_at) VALUES(?,?,?,?) ON CONFLICT(chat_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(String(chatId),key,String(value),new Date().toISOString()).run();}
