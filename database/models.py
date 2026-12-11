@@ -247,3 +247,17 @@ class UtilityTimer(Base):
     name = Column(String(80), nullable=False)
     due_at = Column(DateTime, index=True, nullable=False)
     created_at = Column(DateTime, default=func.now())
+
+class SelfbotTask(Base):
+    """Durable owner-scoped tasks submitted by the helper and executed by the live selfbot."""
+    __tablename__ = "selfbot_tasks"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(BigInteger, index=True, nullable=False)
+    chat_id = Column(BigInteger, index=True, nullable=False)
+    task_type = Column(String(40), nullable=False)
+    payload = Column(Text, nullable=False, default="{}")
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    result = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=func.now(), index=True)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
