@@ -128,5 +128,5 @@ jobs:
               "allowed_updates": json.dumps(["message", "callback_query"]),
               "drop_pending_updates": "false",
           })
-          print("Telegram webhook registered successfully.")
+          print(f"Telegram webhook registered successfully: {webhook_url}")
           PY
