@@ -1324,6 +1324,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data.startswith("media:target:"):
         await _direct_panel_callback(query, context, "direct:media:target:" + data.rsplit(":", 1)[1])
         return
+    if data == "menu:texttools":
+        await _direct_panel_callback(query, context, "direct:menu:texttools")
+        return
+    if data.startswith("tool:"):
+        await _direct_panel_callback(query, context, "direct:tool:" + data.split(":", 1)[1])
+        return
     if data.startswith("group:") or data.startswith("locks:open:"):
         if data.startswith("group:open:"):
             await _direct_panel_callback(query, context, "direct:group:open:" + data.rsplit(":", 1)[1])
