@@ -109,6 +109,7 @@
 | `.هوش مدل gemini` | `.ai model gemini` |
 | `.هوش روشن/خاموش` | `.ai on/off` |
 | `.هوش پاکسازی` | `.ai clear` |
+| `.هوش حذف کلید gemini` | `.ai remove key gemini` |
 
 ## 🧠 متخصص
 
