@@ -132,15 +132,6 @@ class SpyList(Base):
     note = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=func.now())
 
-class ContactLabel(Base):
-    __tablename__ = 'contact_labels'
-    __table_args__ = (UniqueConstraint('user_id', 'target_id', name='uq_contact_label_owner_target'),)
-    id = Column(Integer, primary_key=True)
-    user_id = Column(BigInteger, index=True, nullable=False)
-    target_id = Column(BigInteger, index=True, nullable=False)
-    target_name = Column(String(128), nullable=True)
-    label = Column(String(12), nullable=False)
-    created_at = Column(DateTime, default=func.now())
 
 class GroupSettings(Base):
     __tablename__ = "group_settings"

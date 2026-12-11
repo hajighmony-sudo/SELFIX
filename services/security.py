@@ -8,7 +8,7 @@ from telethon import TelegramClient, events, functions, types
 from telethon.tl.functions.contacts import BlockRequest, UnblockRequest
 from sqlalchemy import select, delete
 from database.db import AsyncSessionLocal
-from database.models import ChatGuard, LockSettings, SilenceList, SpyList, ContactLabel
+from database.models import ChatGuard, LockSettings, SilenceList, SpyList
 
 logger = logging.getLogger(__name__)
 
@@ -193,51 +193,6 @@ class SecurityService:
                 logger.debug("Could not delete message from silenced sender", exc_info=True)
             return True
         return False
-
-    @staticmethod
-    def normalize_contact_label(label: str) -> str:
-        aliases = {'دوست': 'friend', 'friend': 'friend', 'دشمن': 'enemy', 'enemy': 'enemy'}
-        value = (label or '').strip().casefold()
-        if value not in aliases:
-            raise ValueError('نوع مخاطب باید دوست یا دشمن باشد')
-        return aliases[value]
-
-    async def set_contact_label(self, user_id: int, target_id: int, target_name: str, label: str):
-        label = self.normalize_contact_label(label)
-        async with AsyncSessionLocal() as session:
-            result = await session.execute(select(ContactLabel).where(ContactLabel.user_id == user_id, ContactLabel.target_id == target_id))
-            item = result.scalar_one_or_none()
-            if item is None:
-                item = ContactLabel(user_id=user_id, target_id=target_id)
-                session.add(item)
-            item.target_name = (target_name or '')[:128]
-            item.label = label
-            await session.commit()
-        return True
-
-    async def remove_contact_label(self, user_id: int, target_id: int):
-        async with AsyncSessionLocal() as session:
-            await session.execute(delete(ContactLabel).where(ContactLabel.user_id == user_id, ContactLabel.target_id == target_id))
-            await session.commit()
-        return True
-
-    async def list_contact_labels(self, user_id: int, label: str):
-        normalized = self.normalize_contact_label(label)
-        async with AsyncSessionLocal() as session:
-            result = await session.execute(select(ContactLabel).where(ContactLabel.user_id == user_id, ContactLabel.label == normalized).order_by(ContactLabel.created_at.desc()))
-            return result.scalars().all()
-
-    async def clear_contact_labels(self, user_id: int, label: str = None):
-        query = delete(ContactLabel).where(ContactLabel.user_id == user_id)
-        if label:
-            query = query.where(ContactLabel.label == self.normalize_contact_label(label))
-        async with AsyncSessionLocal() as session:
-            await session.execute(query)
-            await session.commit()
-        return True
-
-    async def contact_summary(self, user_id: int):
-        return {'friends': len(await self.list_contact_labels(user_id, 'friend')), 'enemies': len(await self.list_contact_labels(user_id, 'enemy'))}
 
     # ---------- Spy List (placeholder) ----------
     async def add_spy(self, user_id: int, target_id: int, target_name: str = None):
