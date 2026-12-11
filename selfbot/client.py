@@ -269,7 +269,56 @@ class SelfBot:
             await event.edit("✅ ایموجی ریکشن اضافه شد")
 
         # ---- فهرست شخصی دوست و دشمن ----
-        @c.on(self.cmd(r'^(?:\.?دوست|\.?friend)
+        @c.on(self.cmd(r'^\.?دوست'))
+        async def friend_add(event):
+            if event.raw_text.strip().lstrip('.') != 'دوست': return
+            if not event.is_reply: return await event.edit('برای افزودن، روی پیام کاربر ریپلای کن.')
+            me = await c.get_me(); user = await (await event.get_reply_message()).get_sender()
+            if not user or user.bot or user.id == me.id: return await event.edit('این کاربر قابل افزودن نیست.')
+            await self.security.set_contact_label(me.id, user.id, user.first_name, 'friend')
+            await event.edit('به فهرست دوست اضافه شد.')
+
+        @c.on(self.cmd(r'^\.?دشمن'))
+        async def enemy_add(event):
+            if event.raw_text.strip().lstrip('.') != 'دشمن': return
+            if not event.is_reply: return await event.edit('برای افزودن، روی پیام کاربر ریپلای کن.')
+            me = await c.get_me(); user = await (await event.get_reply_message()).get_sender()
+            if not user or user.bot or user.id == me.id: return await event.edit('این کاربر قابل افزودن نیست.')
+            await self.security.set_contact_label(me.id, user.id, user.first_name, 'enemy')
+            await event.edit('به فهرست دشمن اضافه شد؛ این برچسب هیچ اقدام خودکاری انجام نمی‌دهد.')
+
+        @c.on(self.cmd(r'^\.?لیست دوست'))
+        async def friends_list(event):
+            if event.raw_text.strip().lstrip('.') != 'لیست دوست': return
+            me = await c.get_me(); items = await self.security.list_contact_labels(me.id, 'friend')
+            lines = ['• ' + (x.target_name or str(x.target_id)) + ' (' + str(x.target_id) + ')' for x in items]
+            await event.edit('🤝 فهرست دوستان\n' + ('\n'.join(lines) if lines else 'خالی'))
+
+        @c.on(self.cmd(r'^\.?لیست دشمن'))
+        async def enemies_list(event):
+            if event.raw_text.strip().lstrip('.') != 'لیست دشمن': return
+            me = await c.get_me(); items = await self.security.list_contact_labels(me.id, 'enemy')
+            lines = ['• ' + (x.target_name or str(x.target_id)) + ' (' + str(x.target_id) + ')' for x in items]
+            await event.edit('⛔ فهرست دشمنان\n' + ('\n'.join(lines) if lines else 'خالی'))
+
+        @c.on(self.cmd(r'^\.?حذف برچسب'))
+        async def contact_remove(event):
+            if event.raw_text.strip().lstrip('.') != 'حذف برچسب': return
+            if not event.is_reply: return await event.edit('برای حذف برچسب، روی پیام کاربر ریپلای کن.')
+            me = await c.get_me(); user = await (await event.get_reply_message()).get_sender()
+            await self.security.remove_contact_label(me.id, user.id)
+            await event.edit('برچسب شخصی حذف شد.')
+
+        @c.on(self.cmd(r'^\.?پاکسازی دوست'))
+        async def friends_clear(event):
+            if event.raw_text.strip().lstrip('.') != 'پاکسازی دوست': return
+            me = await c.get_me(); await self.security.clear_contact_labels(me.id, 'friend'); await event.edit('فهرست دوست پاک شد.')
+
+        @c.on(self.cmd(r'^\.?پاکسازی دشمن'))
+        async def enemies_clear(event):
+            if event.raw_text.strip().lstrip('.') != 'پاکسازی دشمن': return
+            me = await c.get_me(); await self.security.clear_contact_labels(me.id, 'enemy'); await event.edit('فهرست دشمن پاک شد.')
+
         @c.on(self.cmd(r"^(?:\.?نگهبان (روشن|خاموش)|\.?guard (on|off))$"))
         async def guard_cmd(event):
             me = await c.get_me()
@@ -422,7 +471,33 @@ class SelfBot:
             await self.groups.set_word_filter(me.id, event.chat_id, True)
             await event.edit("✅ فیلتر اضافه و برای این گفتگو فعال شد")
 
-        @c.on(self.cmd(r'^(?:\.?جستجو|\.?search)\s+(.+)
+        @c.on(self.cmd(r'^\.?جستجو'))
+        async def search_cmd(event):
+            raw = event.raw_text.strip()
+            query = raw.split(maxsplit=1)[1].strip() if len(raw.split(maxsplit=1)) > 1 else ''
+            if not query or len(query) > 100: return await event.edit('عبارت جستجو باید ۱ تا ۱۰۰ نویسه باشد.')
+            try:
+                results = await c.get_messages(event.chat_id, search=query, limit=10)
+                lines = ['• پیام #' + str(x.id) + ': ' + ((x.raw_text or '[رسانه]').replace('\n', ' ')[:110]) for x in results]
+                await event.edit('🔍 نتایج جستجو در همین گفتگو\n' + ('\n'.join(lines) if lines else 'نتیجه‌ای پیدا نشد.'))
+            except Exception as exc:
+                await event.edit('جستجو انجام نشد: ' + str(exc)[:120])
+
+        @c.on(self.cmd(r'^\.?گزارش'))
+        async def report_cmd(event):
+            if event.raw_text.strip().lstrip('.') != 'گزارش': return
+            me = await c.get_me()
+            friends = await self.security.list_contact_labels(me.id, 'friend')
+            enemies = await self.security.list_contact_labels(me.id, 'enemy')
+            silences = await self.security.list_silence(me.id)
+            await event.edit('📊 گزارش شخصی\nدوستان: ' + str(len(friends)) + '\nدشمنان: ' + str(len(enemies)) + '\nفهرست سکوت: ' + str(len(silences)) + '\nاین گزارش فقط شمارش داده‌های ذخیره‌شده است.')
+
+        @c.on(self.cmd(r'^\.?مشخصات رسانه'))
+        async def media_info_cmd(event):
+            if event.raw_text.strip().lstrip('.') != 'مشخصات رسانه': return
+            ok, result = await self.media.describe_reply(event)
+            await event.edit(result)
+
         @c.on(self.cmd(r"^(?:\.?دانلود|\.?dl)(?:\s+(https?://\S+))?$"))
         async def dl_cmd(event):
             url = event.pattern_match.group(1)
@@ -533,17 +608,7 @@ class SelfBot:
         @c.on(events.NewMessage(outgoing=True, pattern=re.compile(r"^(?!\\.).+", re.S)))
         async def format_outgoing_message(event):
             raw = event.raw_text or ""
-            command_prefix = (\n                r"^(?:دوست|دشمن|لیست دوست|لیست دشمن|حذف برچسب|پاکسازی دوست|پاکسازی دشمن|جستجو|گزارش|مشخصات رسانه|mediainfo|search|report)(?:\\s|$)|"
-                r"^(?:پنل|panel|کپی پروفایل|copy|اسم|setname|بیو|setbio|لوگو|عکس پروفایل|"
-                r"ساعت|clock|منشی|secretary|متن منشی|تایم منشی|پاسخ|ar|لیست پاسخ|arlist|"
-                r"حذف پاسخ|ardel|نوع پاسخ|armatch|پاکسازی پاسخ|arclear|سین|seen|آنلاین|online|"
-                r"اکشن|action|ریکشن|react|نگهبان|guard|قفل|lock|باز|unlock|بلاک|block|آنبلاک|unblock|"
-                r"سکوت|silence|حذف سکوت|unsilence|لیست سکوت|silencelist|پاکسازی سکوت|silenceclear|"
-                r"فضول‌ها|spy|تگ ادمین|tagadmins|ضد اسپم|antispam|فیلتر|filter|دانلود|dl|"
-                r"ویدیو گرد|videonote|round|آیدی|id|info|پینگ|ping|حساب|calc|ترجمه|tr|"
-                r"ارز|currency|arz|فرمت|format)(?:\\s|$)"
-            )
-            if not raw or raw.startswith(("/", ".")) or re.match(command_prefix, raw, re.I):
+            command_prefix = r"^(?:پنل|panel)(?:\\s|$)"\n            if not raw or raw.startswith(("/", ".")) or re.match(command_prefix, raw, re.I):
                 return
             try:
                 me = await c.get_me()
