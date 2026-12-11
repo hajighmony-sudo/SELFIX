@@ -235,6 +235,9 @@ async def dashboard_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     value = (message.text or "").strip()
     if context.user_data.get("awaiting_authorized_user"):
+        if value in {"لغو", "انصراف", "cancel"}:
+            context.user_data.pop("awaiting_authorized_user", None)
+            return await message.reply_text("عملیات افزودن کاربر لغو شد.", reply_markup=dashboard_menu(is_admin=True))
         if not _is_admin(user.id):
             context.user_data.pop("awaiting_authorized_user", None)
             return
@@ -258,11 +261,14 @@ async def dashboard_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"✅ دسترسی ساخت سلف شخصی برای {target_id} فعال شد. کاربر باید /start بزند و حساب خودش را با QR رسمی متصل کند.",
             reply_markup=dashboard_menu(is_admin=True),
         )
-    if value == "➕ افزودن کاربر":
+    if value in {"➕ افزودن", "➕ افزودن کاربر"}:
         if not _is_admin(user.id):
             return await message.reply_text("⛔ فقط مدیر اصلی مجاز است.")
         context.user_data["awaiting_authorized_user"] = True
-        return await message.reply_text("آیدی عددی تلگرام کاربر را بفرست.")
+        return await message.reply_text(
+            "آیدی عددی تلگرام کاربر را بفرست؛ فقط شناسه عددی، نه نام کاربری.\n"
+            "با ارسال «لغو» این عملیات متوقف می‌شود. پس از ثبت، کاربر فقط سلف و تنظیمات حساب خودش را خواهد داشت."
+        )
     if value == "👥 مدیریت کاربران":
         if not _is_admin(user.id):
             return await message.reply_text("⛔ فقط مدیر اصلی مجاز است.")
@@ -359,14 +365,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if _is_admin(user.id):
         await set_runtime_enabled(True)
     await update.message.reply_text(
-        f"سلام {user.first_name} 👋\n\nبه داشبورد SELFIX خوش آمدی. تنظیمات و نشست این حساب مستقل است.",
+        f"سلام {user.first_name} 👋\n\nبه داشبورد SELFIX خوش آمدی. این ربات پنل مدیریت سلف شخصی توست؛ نشست، تنظیمات، دستورات و داده‌های هر حساب کاملاً جدا نگهداری می‌شود.",
         reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
     )
 
 async def panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
         return
-    await update.message.reply_text("🎛 داشبورد SELFIX", reply_markup=dashboard_menu(is_admin=_is_admin(update.effective_user.id)))
+    await update.message.reply_text("🎛 داشبورد SELFIX | مدیریت سلف شخصی", reply_markup=dashboard_menu(is_admin=_is_admin(update.effective_user.id)))
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
