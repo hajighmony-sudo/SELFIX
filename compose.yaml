@@ -19,7 +19,7 @@ services:
   selfbot:
     build: .
     container_name: selfix-selfbot
-    command: ["python", "run_selfbot.py"]
+    command: ["sh", "-c", "python docker/wait_for_session.py && exec python run_selfbot.py"]
     env_file:
       - .env
     environment:
