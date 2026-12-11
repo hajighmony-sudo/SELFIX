@@ -146,10 +146,23 @@ export default {async fetch(request,env){
  if(!env.BOT_TOKEN||!env.OWNER_ID||!env.DB)return json({error:"worker_not_configured"},503);
  let update;try{const raw=await request.text();if(raw.length>256000)return json({error:"payload_too_large"},413);update=JSON.parse(raw);}catch{return json({error:"invalid_json"},400);}
  try{
-  if(Number.isInteger(update.update_id)){const old=await env.DB.prepare("SELECT update_id FROM selfix_bot_updates WHERE update_id=? LIMIT 1").bind(update.update_id).first();if(old)return json({ok:true,duplicate:true});}
-  if(update.callback_query)await callback(update.callback_query,env);
-  else if(update.message){if(update.message.chat?.type==="private")await handlePrivate(update.message,env);else await handleGroup(update.message,env);}
-  if(Number.isInteger(update.update_id))await env.DB.prepare("INSERT OR IGNORE INTO selfix_bot_updates(update_id,processed_at) VALUES(?,?)").bind(update.update_id,new Date().toISOString()).run();
-  return json({ok:true});
+  // Claim the update atomically before processing. This prevents concurrent
+  // webhook retries from executing the same command twice.
+  let claimed=false;
+  if(Number.isInteger(update.update_id)){
+   const claim=await env.DB.prepare("INSERT OR IGNORE INTO selfix_bot_updates(update_id,processed_at) VALUES(?,?)").bind(update.update_id,new Date().toISOString()).run();
+   claimed=Number(claim.meta?.changes||0)>0;
+   if(!claimed)return json({ok:true,duplicate:true});
+  }
+  try{
+   if(update.callback_query)await callback(update.callback_query,env);
+   else if(update.message){if(update.message.chat?.type==="private")await handlePrivate(update.message,env);else await handleGroup(update.message,env);}
+   return json({ok:true});
+  }catch(error){
+   // Let Telegram retry after a transient failure; do not permanently mark
+   // an update as processed when its handler did not finish.
+   if(claimed)await env.DB.prepare("DELETE FROM selfix_bot_updates WHERE update_id=?").bind(update.update_id).run();
+   throw error;
+  }
  }catch{return json({error:"processing_failed"},500);}
 }};
