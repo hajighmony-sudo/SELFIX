@@ -3,6 +3,7 @@ Security Service - نگهبان چت، قفل‌ها، بلاک، سکوت، ف�
 """
 import asyncio
 import logging
+import re
 from telethon import TelegramClient, events, functions, types
 from telethon.tl.functions.contacts import BlockRequest, UnblockRequest
 from sqlalchemy import select, delete
@@ -68,7 +69,8 @@ class SecurityService:
                 text = cached.get("text") or "[media/empty]"
                 await self.client.send_message(
                     "me",
-                    f"🛡 **پیام حذف شده**\n\nChat: `{event.chat_id}`\nFrom: `{cached.get('sender_id')}`\n\n{text}"
+                    f"🛡 **پیام حذف شده**\n\nChat: `{event.chat_id}`\nFrom: `{cached.get('sender_id')}`\n\n{text}",
+                    parse_mode=None,
                 )
 
     async def handle_edited(self, event):
@@ -84,7 +86,8 @@ class SecurityService:
         new_text = event.raw_text or ""
         await self.client.send_message(
             "me",
-            f"🛡 **پیام ویرایش شده**\n\nChat: `{event.chat_id}`\n\nقبل:\n{old_text}\n\nبعد:\n{new_text}"
+            f"🛡 **پیام ویرایش شده**\n\nChat: `{event.chat_id}`\n\nقبل:\n{old_text}\n\nبعد:\n{new_text}",
+            parse_mode=None,
         )
         await self.cache_message(event)
 
@@ -121,7 +124,7 @@ class SecurityService:
             if lock.lock_pv and event.is_private:
                 await event.delete()
                 return True
-            if lock.lock_link and ("http://" in text or "https://" in text or "t.me/" in text):
+            if lock.lock_link and re.search(r"(?:https?://|www\\.|t\\.me/|telegram\\.me/)", text, re.I):
                 await event.delete()
                 return True
             if lock.lock_username and "@" in text:
