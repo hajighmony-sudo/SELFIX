@@ -416,7 +416,7 @@ class SelfBot:
                 await event.edit("✅ دانلود و ارسال شد" if ok else f"❌ {msg[:160]}")
             else:
                 ok, msg = await self.media.download_reply(event)
-                await event.edit(msg)
+                await event.edit("✅ رسانه دانلود و ارسال شد" if ok else f"❌ {msg[:160]}")
 
         @c.on(self.cmd(r"^(?:\.?ویدیو ?گرد|\.?videonote|\.?round)$"))
         async def videonote_cmd(event):
