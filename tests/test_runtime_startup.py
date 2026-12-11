@@ -6,7 +6,7 @@ import run_selfbot as runtime
 
 
 class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
-    async def test_database_is_initialized_before_session_lookup(self):
+    async def test_database_is_initialized_and_supervisor_waits_for_qr_session(self):
         calls = []
 
         async def initialize_database():
@@ -17,11 +17,14 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
             return None
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
-            runtime, "is_runtime_enabled", side_effect=[True]
+            runtime, "is_runtime_enabled", side_effect=[True, False]
         ), patch.object(runtime.login_manager, "get_session", side_effect=get_session), patch.object(
             runtime, "run_selfbot", new_callable=AsyncMock
-        ) as start_client:
-            await runtime.main()
+        ) as start_client, patch.object(
+            runtime.asyncio, "sleep", side_effect=asyncio.CancelledError
+        ):
+            with self.assertRaises(asyncio.CancelledError):
+                await runtime.main()
 
         self.assertEqual(calls, ["database", ("session", runtime.settings.OWNER_ID)])
         start_client.assert_not_awaited()
