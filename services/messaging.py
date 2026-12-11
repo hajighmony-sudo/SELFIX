@@ -354,45 +354,47 @@ class MessagingService:
     async def set_always_online(self, user_id: int, enabled: bool):
         async with AsyncSessionLocal() as session:
             result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
-            s = result.scalar_one_or_none()
-            if not s:
-                s = UserSettings(user_id=user_id)
-                session.add(s)
-            s.always_online = enabled
+            setting = result.scalar_one_or_none()
+            if setting is None:
+                setting = UserSettings(user_id=user_id)
+                session.add(setting)
+            setting.always_online = enabled
             await session.commit()
 
-        if enabled:
-            if self._online_task is None or self._online_task.done():
-                self._running_online = True
-                self._online_task = asyncio.create_task(self._online_loop())
-        else:
-            self._running_online = False
-            task = self._online_task
-            self._online_task = None
-            if task is not None and not task.done():
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+        # Keep a lightweight watcher alive so changes made by the helper panel
+        # are applied without restarting the selfbot process.
+        if self._online_task is None or self._online_task.done():
+            self._running_online = True
+            self._online_task = asyncio.create_task(self._online_loop(user_id))
+        return enabled
 
     async def resume_automations(self, user_id: int):
-        """Restore persisted background status automation after reconnecting."""
+        """Start the setting watcher and restore persisted always-online status."""
         async with AsyncSessionLocal() as session:
             result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
             obj = result.scalar_one_or_none()
             should_run_online = bool(obj and obj.always_online)
-        if should_run_online and (self._online_task is None or self._online_task.done()):
+        if self._online_task is None or self._online_task.done():
             self._running_online = True
-            self._online_task = asyncio.create_task(self._online_loop())
+            self._online_task = asyncio.create_task(self._online_loop(user_id))
         return should_run_online
 
-    async def _online_loop(self):
+    async def _online_loop(self, user_id: int):
         try:
             while self._running_online:
                 try:
-                    await self.client(functions.account.UpdateStatusRequest(offline=False))
+                    async with AsyncSessionLocal() as session:
+                        result = await session.execute(
+                            select(UserSettings).where(UserSettings.user_id == user_id)
+                        )
+                        setting = result.scalar_one_or_none()
+                        should_be_online = bool(setting and setting.always_online)
+                    if should_be_online:
+                        await self.client(functions.account.UpdateStatusRequest(offline=False))
                 except asyncio.CancelledError:
                     raise
                 except Exception:
-                    logger.debug("Always-online status update failed", exc_info=True)
+                    logger.debug("Always-online status watcher failed", exc_info=True)
                 await asyncio.sleep(30)
         except asyncio.CancelledError:
             raise
