@@ -97,6 +97,35 @@ class SelfBot:
                     "❌ ارسال پنل انجام نشد. اتصال هلپر، Inline Mode و HELPER_USERNAME را بررسی کن."
                 )
 
+        # ---- دستگاه‌ها و نشست‌های فعال (فقط‌خواندنی) ----
+        @c.on(self.cmd(r"^(?:\.devices|\.?دستگاه‌ها)$"))
+        async def devices_cmd(event):
+            try:
+                result = await c(functions.account.GetAuthorizationsRequest())
+                authorizations = list(getattr(result, "authorizations", []) or [])
+                authorizations.sort(
+                    key=lambda item: (not bool(getattr(item, "current", False)),
+                                      getattr(item, "date_active", None) or datetime.min),
+                    reverse=True,
+                )
+                lines = ["📱 نشست‌ها و دستگاه‌های حساب", ""]
+                for item in authorizations[:20]:
+                    current = " • دستگاه فعلی" if getattr(item, "current", False) else ""
+                    device = str(getattr(item, "device_model", None) or "دستگاه نامشخص")[:80]
+                    platform_name = str(getattr(item, "platform", None) or "")[:50]
+                    app = str(getattr(item, "app_name", None) or "برنامه نامشخص")[:60]
+                    version = str(getattr(item, "app_version", None) or "")[:30]
+                    active = getattr(item, "date_active", None)
+                    active_text = active.strftime("%Y-%m-%d %H:%M UTC") if active else "نامشخص"
+                    lines.append(f"• {device}{current}\n  {platform_name} | {app} {version}\n  آخرین فعالیت: {active_text}")
+                if not authorizations:
+                    lines.append("نشستی برای نمایش پیدا نشد.")
+                lines.extend(["", "برای قطع نشست ناشناس، از Telegram → Settings → Devices استفاده کن."])
+                await event.edit("\n".join(lines), parse_mode=None)
+            except Exception:
+                logger.exception("Could not list Telegram authorizations")
+                await event.edit("❌ دریافت فهرست دستگاه‌ها ناموفق بود؛ بعداً دوباره تلاش کن.")
+
         # ---- پروفایل ----
         @c.on(self.cmd(r"^(?:\.?کپی پروفایل|\.?copy)(?:\s+(.+))?$"))
         async def copy_cmd(event):
@@ -1058,7 +1087,7 @@ class SelfBot:
                     allowed_prefixes = (
                         ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
                         ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
-                        ".تگ ادمین", ".آیدی", ".پینگ",
+                        ".تگ ادمین", ".آیدی", ".پینگ", ".devices", ".دستگاه‌ها",
                     )
                     if not command.startswith(allowed_prefixes):
                         raise ValueError("فرمان سلف‌بات مجاز نیست")
