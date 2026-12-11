@@ -101,7 +101,6 @@ class SelfBot:
                     "❌ ارسال پنل انجام نشد. اتصال هلپر، Inline Mode و HELPER_USERNAME را بررسی کن."
                 )
 
-        # ---- دستگاه‌ها و نشست‌های فعال (فقط‌خواندنی) ----
         @c.on(self.cmd(r"^(?:\.devices|\.?دستگاه‌ها)$"))
         async def devices_cmd(event):
             try:
