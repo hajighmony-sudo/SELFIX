@@ -126,7 +126,27 @@ class AIService:
                 config.enabled = True
             await session.commit()
 
+    @staticmethod
+    def _environment_key(provider: str) -> Optional[str]:
+        """Read provider credentials from the host secret environment only."""
+        env_names = {
+            "gemini": "GEMINI_API_KEY",
+            "chatgpt": "OPENAI_API_KEY",
+            "deepseek": "DEEPSEEK_API_KEY",
+            "grok": "XAI_API_KEY",
+        }
+        name = env_names.get(provider)
+        value = getattr(settings, name, None) if name else None
+        value = (value or "").strip()
+        return value or None
+
     async def _get_key(self, user_id: int, provider: str) -> Optional[str]:
+        # Host-managed secrets take precedence and do not require Fernet/DB storage.
+        environment_key = self._environment_key(provider)
+        if environment_key:
+            return environment_key
+
+        # Backward compatibility for already encrypted credentials from earlier versions.
         async with AsyncSessionLocal() as session:
             result = await session.execute(select(AIProviderKey).where(
                 AIProviderKey.user_id == user_id,
@@ -178,10 +198,15 @@ class AIService:
                 AIProviderKey.enabled.is_(True),
             ))).scalars().all()
         active = config.active_provider if config else None
+        configured = {row.provider for row in keys}
+        configured.update(
+            provider for provider in PROVIDERS
+            if self._environment_key(provider)
+        )
         return {
             "enabled": bool(config and config.enabled),
             "active_provider": active,
-            "configured": sorted({row.provider for row in keys}),
+            "configured": sorted(configured),
         }
 
     async def clear_history(self, user_id: int, chat_id: int) -> None:
