@@ -57,7 +57,7 @@ async function handlePrivate(m,env){
  if(auto==="1"&&txt&&!txt.startsWith("/")){const rule=await env.DB.prepare("SELECT reply FROM selfix_keyword_rules WHERE chat_id=? AND keyword=? LIMIT 1").bind(String(chat),txt.toLowerCase()).first();if(rule){await send(env,chat,rule.reply);return;}}
  if(txt.startsWith("/rule ")){const parts=txt.slice(6).split("=",2);if(parts.length===2&&parts[0].trim()&&parts[1].trim()){await env.DB.prepare("INSERT INTO selfix_keyword_rules(chat_id,keyword,reply,created_at) VALUES(?,?,?,?) ON CONFLICT(chat_id,keyword) DO UPDATE SET reply=excluded.reply").bind(String(chat),parts[0].trim().toLowerCase(),parts[1].trim().slice(0,1500),new Date().toISOString()).run();await send(env,chat,"قانون پاسخ‌گویی ذخیره شد.");}else await send(env,chat,"قالب: /rule کلمه = پاسخ");return;}
  if(/^\/rules\b/.test(txt)){const rows=await env.DB.prepare("SELECT keyword FROM selfix_keyword_rules WHERE chat_id=? ORDER BY keyword LIMIT 50").bind(String(chat)).all();await send(env,chat,"قوانین ثبت‌شده:\n"+(rows.results||[]).map(x=>"• "+x.keyword).join("\n"));return;}
- if(txt.startsWith("/calc ")){const expr=txt.slice(6);if(!/^[0-9+\-*/().%\s]+$/.test(expr)||expr.length>100){await send(env,chat,"عبارت ریاضی معتبر نیست.");return;}try{const result=Function('"use strict";return ('+expr+')')();await send(env,chat,"نتیجه: "+(Number.isFinite(result)?result:"نامعتبر"));}catch{await send(env,chat,"محاسبه انجام نشد.");}return;}
+ if(txt.startsWith("/calc ")){const expr=txt.slice(6);if(!/^[0-9+\-*/().%\s]+$/.test(expr)||expr.length>100){await send(env,chat,"عبارت ریاضی معتبر نیست.");return;}try{const result=calculateExpression(expr);await send(env,chat,"نتیجه: "+result);}catch{await send(env,chat,"محاسبه انجام نشد.");}return;}
 }
 async function handleGroup(m,env){
  const chat=m.chat.id,txt=(m.text||"").trim(),key=String(chat);
@@ -66,7 +66,7 @@ async function handleGroup(m,env){
  if(filter==="1"){const words=(await setting(env,"global","blocked_words","")).split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);if(words.some(w=>w&&txt.toLowerCase().includes(w))){try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}return;}}
  if(spam==="1"&&txt.length>0){const now=Date.now();const previous=await env.DB.prepare("SELECT created_at FROM selfix_group_messages WHERE chat_id=? AND user_id=? ORDER BY created_at DESC LIMIT 1").bind(key,String(m.from?.id||0)).first();await env.DB.prepare("INSERT INTO selfix_group_messages(chat_id,user_id,created_at) VALUES(?,?,?)").bind(key,String(m.from?.id||0),new Date(now).toISOString()).run();if(previous&&now-Date.parse(previous.created_at)<1800){try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}return;}}
  if(m.new_chat_members){const welcome=await setting(env,"global","welcome");if(welcome==="1")await send(env,chat,"خوش آمدید "+m.new_chat_members.map(u=>u.first_name).join("، ")+" 🌱");}
- if(m.left_chat_member&&await setting(env,key,"welcome")==="1")await send(env,chat,"یکی از اعضا گروه را ترک کرد.");
+ if(m.left_chat_member&&await setting(env,"global","welcome")==="1")await send(env,chat,"یکی از اعضا گروه را ترک کرد.");
 }
 async function callback(q,env){
  const id=q.id,chat=q.message?.chat?.id,mid=q.message?.message_id,data=q.data||"";
