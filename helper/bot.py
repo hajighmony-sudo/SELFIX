@@ -1808,8 +1808,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception:
             logger.warning("Could not read Cloudflare status", exc_info=True)
             await query.edit_message_text(
-                "⚠️ وضعیت Cloudflare دریافت نشد. آدرس Worker، دسترسی D1 و Secret را بررسی کن؛
-"
+                "⚠️ وضعیت Cloudflare دریافت نشد. آدرس Worker، دسترسی D1 و Secret را بررسی کن؛\n"
                 "سلف محلی مستقل از این اتصال باقی می‌ماند.",
                 reply_markup=back_main(),
             )
