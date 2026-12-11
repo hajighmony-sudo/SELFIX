@@ -20,6 +20,9 @@ from services.tools import ToolsService
 
 logger = logging.getLogger(__name__)
 
+FORCE_JOIN_COMMAND_PATTERN = r"^(?:\.?عضویت اجباری|\.?forcejoin)\s+(روشن|خاموش|on|off)(?:\s+@?([A-Za-z0-9_]{5,32}))?$"
+REPORT_COMMAND_PATTERN = r"^\.?گزارش$"
+
 
 class SelfBot:
     def __init__(self, session_string: str = None):
@@ -401,7 +404,7 @@ class SelfBot:
             text = "\n".join([f"• {i.target_name or i.target_id}" for i in items]) or "خالی"
             await event.edit(f"👀 **فضول‌ها:**\n{text}")
 
-        @c.on(self.cmd(r"^(?:\.?عضویت اجباری|\.?forcejoin)\s+(روشن|خاموش|on|off)(?:\s+@?([A-Za-z0-9_]{5,32}))?$"))
+        @c.on(self.cmd(FORCE_JOIN_COMMAND_PATTERN))
         async def force_join_cmd(event):
             me = await c.get_me()
             mode = event.pattern_match.group(1)
@@ -493,7 +496,7 @@ class SelfBot:
             except Exception as exc:
                 await event.edit('جستجو انجام نشد: ' + str(exc)[:120])
 
-        @c.on(self.cmd(r'^\.?گزارش'))
+        @c.on(self.cmd(REPORT_COMMAND_PATTERN))
         async def report_cmd(event):
             if event.raw_text.strip().lstrip('.') != 'گزارش': return
             me = await c.get_me()
