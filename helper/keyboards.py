@@ -83,6 +83,10 @@ def security_menu():
             _btn("🔐 هشدار ورود", "sec_antilogin"),
         ],
         [
+            _btn("🔐 روشن‌کردن هشدار", "login_alert_on"),
+            _btn("خاموش‌کردن هشدار", "login_alert_off"),
+        ],
+        [
             _btn("فضول‌ها", "sec_spy"),
             _btn("🤝 دوست و دشمن", "sec_friend"),
         ],
