@@ -1112,7 +1112,7 @@ async def _direct_panel_callback(query, context, data: str):
             [button("بازگشت", "back:main")],
         ]
         await query.edit_message_text(
-            "هوش مصنوعی اختیاری است. هر سرویس کلید و سهمیه مستقل دارد؛ متن درخواست برای ارائه‌دهنده انتخاب‌شده ارسال می‌شود.",
+            "هوش مصنوعی اختیاری است. کلید هر مدل را فقط در متغیر محیطی خصوصی میزبان تنظیم کن (GEMINI_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY / XAI_API_KEY) و سپس سرویس را راه‌اندازی مجدد کن. کلید را در تلگرام نفرست. درخواست‌ها به سرویس‌دهنده انتخاب‌شده ارسال می‌شوند و ممکن است هزینه داشته باشند.",
             reply_markup=_inline(rows),
         )
         return
