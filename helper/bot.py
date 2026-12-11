@@ -168,34 +168,60 @@ async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def login_phone(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    success, msg = await login_manager.start_login(update.effective_user.id, update.message.text.strip())
-    await update.message.reply_text(msg)
-    return CODE if success else ConversationHandler.END
+    phone = update.message.text.strip()
+    try:
+        success, msg = await login_manager.start_login(update.effective_user.id, phone)
+        await update.message.reply_text(msg)
+        return CODE if success else ConversationHandler.END
+    finally:
+        try:
+            await update.message.delete()
+        except Exception:
+            logger.debug("Could not delete phone message", exc_info=True)
 
 
 async def login_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip().replace(" ", "").replace("-", "")
-    success, msg, session_string = await login_manager.verify_code(update.effective_user.id, code)
-    await update.message.reply_text(msg)
-    if session_string:
+    try:
+        success, msg, session_string = await login_manager.verify_code(update.effective_user.id, code)
+        await update.message.reply_text(msg)
+        if session_string:
+            return ConversationHandler.END
+        if "رمز" in msg or "2FA" in msg or "۲FA" in msg:
+            return PASSWORD
+        if "کد نادرست" in msg:
+            return CODE
+        await login_manager.cancel_login(update.effective_user.id)
         return ConversationHandler.END
-    if "رمز" in msg or "2FA" in msg or "۲FA" in msg:
-        return PASSWORD
-    return ConversationHandler.END
+    finally:
+        try:
+            await update.message.delete()
+        except Exception:
+            logger.debug("Could not delete code message", exc_info=True)
 
 
 async def login_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    success, msg, session_string = await login_manager.verify_password(update.effective_user.id, update.message.text.strip())
-    await update.message.reply_text(msg)
     try:
-        await update.message.delete()
-    except Exception:
-        pass
-    return ConversationHandler.END
+        success, msg, session_string = await login_manager.verify_password(
+            update.effective_user.id, update.message.text.strip()
+        )
+        await update.message.reply_text(msg)
+        if success:
+            return ConversationHandler.END
+        if "رمز نادرست" in msg:
+            return PASSWORD
+        await login_manager.cancel_login(update.effective_user.id)
+        return ConversationHandler.END
+    finally:
+        try:
+            await update.message.delete()
+        except Exception:
+            logger.debug("Could not delete 2FA message", exc_info=True)
 
 
 async def login_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("❌ لاگین لغو شد.")
+    await login_manager.cancel_login(update.effective_user.id)
+    await update.message.reply_text("❌ لاگین لغو شد و اتصال موقت بسته شد.")
     return ConversationHandler.END
 
 
