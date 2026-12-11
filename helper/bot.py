@@ -315,7 +315,16 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
     kind = pending.get("kind")
     chat_id = int(pending.get("chat_id") or owner_id)
     try:
-        if kind == "secretary_text":
+        if kind in {"profile_name", "profile_bio"}:
+            limit = 64 if kind == "profile_name" else 70
+            if not value or len(value) > limit:
+                raise ValueError(f"متن باید بین ۱ تا {limit} نویسه باشد")
+            command = (".اسم " if kind == "profile_name" else ".بیو ") + value
+            task = await _enqueue_selfbot_task(
+                owner_id, owner_id, "selfbot_command", {"command": command}
+            )
+            answer = f"درخواست تغییر پروفایل ثبت شد (شناسه کار: {task})."
+        elif kind == "secretary_text":
             if not value or len(value) > 2000:
                 raise ValueError("متن باید بین ۱ تا ۲۰۰۰ نویسه باشد")
             async with AsyncSessionLocal() as session:
@@ -1312,6 +1321,8 @@ async def _direct_panel_callback(query, context, data: str):
     if data.startswith("direct:input:"):
         kind = data.rsplit(":", 1)[1]
         prompts = {
+            "profile_name": "نام جدید پروفایل را بفرست (حداکثر ۶۴ نویسه).",
+            "profile_bio": "بیوی جدید پروفایل را بفرست (حداکثر ۷۰ نویسه).",
             "secretary_text": "متن جدید منشی را بفرست.",
             "secretary_delay": "تأخیر منشی را به ثانیه (۰ تا ۳۰۰) بفرست.",
             "auto_reply": "پاسخ را به شکل «کلمه = متن پاسخ» بفرست.",
@@ -1447,6 +1458,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await _direct_panel_callback(query, context, data)
         return
     direct_routes = {
+        "profile_name": "direct:input:profile_name",
+        "profile_bio": "direct:input:profile_bio",
         "msg_secretary": "direct:menu:secretary",
         "msg_autoreply": "direct:menu:autoreply",
         "msg_autoseen": "direct:menu:seen",
@@ -1923,7 +1936,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(
             f"🔌 **وضعیت نشست:** {status}\n"
             f"⚙️ **تنظیمات ورود شخصی:** {api_status}\n\n"
-            "برای شروع اتصال شماره: /login",
+            "ورود کد و رمز در چت غیرفعال است؛ اتصال QR امن در حال آماده‌سازی است.",
             reply_markup=back_main(), parse_mode="Markdown"
         )
     else:
@@ -1934,23 +1947,14 @@ async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
         await update.message.reply_text("⛔️ دسترسی ندارید.")
         return ConversationHandler.END
-    if update.effective_chat.type != "private":
-        await update.message.reply_text("برای امنیت، ورود فقط در گفتگوی خصوصی ربات انجام می‌شود.")
-        return ConversationHandler.END
-    if not settings.API_ID or not settings.API_HASH:
-        await update.message.reply_text(
-            "⚙️ ربات آماده است، اما اتصال حساب شخصی هنوز پیکربندی نشده.\n"
-            "برای ورود با شماره، API_ID و API_HASH باید در فایل .env سرور تنظیم شوند.\n"
-            "این مقادیر را در چت ارسال نکن."
-        )
-        return ConversationHandler.END
     await update.message.reply_text(
-        "📱 شماره را با کد کشور وارد کن؛ فقط در همین گفتگوی خصوصی.\n"
-        "هشدار: کد ورود و رمز دومرحله‌ای اطلاعات حساس‌اند و به سرور ربات می‌رسند. "
-        "فقط در صورتی ادامه بده که سرور و مدیر آن کاملاً مورد اعتماد تو هستند.\n\n"
-        "برای لغو: /cancel"
+        "🔐 ورود با شماره، کد یک‌بارمصرف یا رمز دومرحله‌ای داخل چت ربات غیرفعال است.\n"
+        "برای حفاظت از حساب، این اطلاعات را در هیچ گفتگوی رباتی ارسال نکن.\n\n"
+        "اتصال امن باید از طریق جریان تأیید مستقیم تلگرام (مانند QR Login) انجام شود. "
+        "این مسیر در حال آماده‌سازی است؛ تا آن زمان از نشست ذخیره‌شده قبلی استفاده می‌شود.\n"
+        "API_ID و API_HASH نیز باید فقط در Secretهای محیط اجرا تنظیم شوند."
     )
-    return PHONE
+    return ConversationHandler.END
 
 async def login_phone(update: Update, context: ContextTypes.DEFAULT_TYPE):
     phone = update.message.text.strip()
