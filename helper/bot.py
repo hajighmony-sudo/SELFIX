@@ -13,7 +13,7 @@ from helper.login import login_manager
 from helper.keyboards import (
     main_menu, profile_menu, clock_menu, messaging_menu,
     security_menu, locks_menu, group_menu, media_menu, tools_menu,
-    action_menu, back_main, back_to
+    action_menu, cheat_menu, back_main, back_to
 )
 from sqlalchemy import select, delete
 from database.db import init_db, AsyncSessionLocal
@@ -545,8 +545,31 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("💵 دستور: .ارز — نرخ فعلی در نسخه موجود نمونه‌ای است و نرخ زنده محسوب نمی‌شود.", reply_markup=back_to("menu_tools"))
     elif data == "tool_search":
         await query.edit_message_text("🔍 جستجو در همین گفتگو: .جستجو عبارت\nگزارش فهرست‌های شخصی: .گزارش", reply_markup=back_to("menu_tools"))
-    elif data in {"tool_cheat", "tool_dice", "tool_dart", "tool_basket", "tool_football", "tool_bowling"}:
-        await query.edit_message_text("این گزینه به‌عنوان ابزار قابل اتکا ارائه نمی‌شود؛ نتیجه بازی‌ها تصادفی است و نباید با ارسال و حذف مکرر پیام دست‌کاری شود.", reply_markup=back_to("menu_tools"))
+    elif data == "tool_cheat":
+        await query.edit_message_text(
+            "🎮 **بازی‌های تلگرام**\\n"
+            "یکی از بازی‌ها را انتخاب کن. دستور فقط یک بار ارسال می‌شود و نتیجه را تلگرام به‌صورت تصادفی تعیین می‌کند.",
+            reply_markup=cheat_menu(),
+            parse_mode="Markdown",
+        )
+    elif data.startswith("cheat_"):
+        game_commands = {
+            "cheat_basket": ".بسکتبال",
+            "cheat_football": ".فوتبال",
+            "cheat_bowling": ".بولینگ",
+            "cheat_dice": ".تاس",
+            "cheat_dart": ".دارت",
+        }
+        command = game_commands.get(data)
+        if command:
+            await query.edit_message_text(
+                "برای اجرای یک نوبت بازی، این دستور را در گفتگوی سلف‌بات بفرست:\\n"
+                + command
+                + "\\nنتیجه تصادفی است و قابل انتخاب یا تضمین نیست.",
+                reply_markup=cheat_menu(),
+            )
+        else:
+            await query.edit_message_text("بازی ناشناخته است.", reply_markup=cheat_menu())
 
     elif data == "menu_vtr":
         await query.edit_message_text(

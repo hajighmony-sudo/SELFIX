@@ -176,16 +176,16 @@ def tools_menu():
             _btn("👤 حسابگر", "tool_calc"),
             _btn("💵 ارز", "tool_currency"),
         ],
-        [_btn("🎲 تقلب", "tool_cheat")],
+        [_btn("🎮 بازی‌های تلگرام", "tool_cheat")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
 
 
 def cheat_menu():
-    """تقلب بازی‌ها — سبک Self1sazbot / VTR"""
+    """میانبر بازی‌های تصادفی تلگرام"""
     return InlineKeyboardMarkup([
-        [_btn("🎲 تقلب ▲", "tool_cheat")],
+        [_btn("🎮 بازی‌های تلگرام ▲", "tool_cheat")],
         [_btn("🏀 .بسکتبال / .basket", "cheat_basket")],
         [_btn("⚽ .فوتبال / .football", "cheat_football")],
         [_btn("🎳 .بولینگ / .bowling", "cheat_bowling")],
