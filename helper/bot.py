@@ -25,6 +25,9 @@ from services.ai import AIService, PROVIDERS
 from services.tools import _safe_calculate, translate_text, current_weather_text
 from services.text_tools import encode_base64, decode_base64, pretty_json, sha256_text, text_statistics
 from services.runtime_control import is_runtime_enabled, set_runtime_enabled
+from services.rates import RatesConfig, format_snapshot, get_rates
+from services.extension_patterns import MAX_SELF_DESTRUCT_SECONDS
+from services.utility import parse_duration
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -422,6 +425,34 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
             answer = "ترجمه:\n" + translated
         elif kind == "tool_weather":
             answer = await current_weather_text(value)
+        elif kind == "extension_animation":
+            parts = value.split(maxsplit=1)
+            if len(parts) != 2 or parts[0].lower() not in {"تایپ", "کلمه", "چشمک", "type", "word", "blink"}:
+                raise ValueError("قالب: تایپ متن دلخواه یا کلمه متن دلخواه یا چشمک متن دلخواه")
+            style = {"تایپ":"type", "کلمه":"word", "چشمک":"blink"}.get(parts[0].lower(), parts[0].lower())
+            command = f".anim {style} {parts[1]}"
+            async with AsyncSessionLocal() as session:
+                task = SelfbotTask(owner_id=owner_id, chat_id=owner_id, task_type="selfbot_command",
+                                   payload=json.dumps({"command": command}, ensure_ascii=False), status="pending")
+                session.add(task)
+                await session.commit()
+                await session.refresh(task)
+            answer = f"انیمیشن برای اجرای حساب شخصی ثبت شد (شناسه کار: {task.id})."
+        elif kind == "extension_selfdestruct":
+            parts = value.split(maxsplit=1)
+            if len(parts) != 2:
+                raise ValueError("قالب: 30s متن پیام یا 5m متن پیام")
+            seconds = parse_duration(parts[0])
+            if not 5 <= seconds <= MAX_SELF_DESTRUCT_SECONDS:
+                raise ValueError("مدت باید بین ۵ ثانیه تا یک ساعت باشد.")
+            command = f".selfdestruct {parts[0]} {parts[1]}"
+            async with AsyncSessionLocal() as session:
+                task = SelfbotTask(owner_id=owner_id, chat_id=owner_id, task_type="selfbot_command",
+                                   payload=json.dumps({"command": command}, ensure_ascii=False), status="pending")
+                session.add(task)
+                await session.commit()
+                await session.refresh(task)
+            answer = f"پیام زمان‌دار برای اجرای حساب شخصی ثبت شد (شناسه کار: {task.id})."
         elif kind == "text_base64_encode":
             answer = "Base64:\n" + encode_base64(value)
         elif kind == "text_base64_decode":
@@ -1112,14 +1143,32 @@ async def _direct_panel_callback(query, context, data: str):
             [button("اطلاعات حساب", "tool:info"), button("پینگ هلپر", "tool:ping")],
             [button("ماشین‌حساب", "input:tool_calculate"), button("ترجمه", "input:tool_translate")],
             [button("آب‌وهوا", "input:tool_weather")],
-            [button("ابزارهای متنی", "menu:texttools")],
             [button("ارز و طلا", "tool:currency")],
+            [button("انیمیشن متن", "input:extension_animation"), button("پیام خودحذف‌شونده", "input:extension_selfdestruct")],
+            [button("ابزارهای متنی", "menu:texttools")],
             [button("بازگشت", "back:main")],
         ]
         await query.edit_message_text(
             "جعبه ابزار\n"
             "اطلاعات از حساب تلگرامی شما در همین گفتگو خوانده می‌شود؛ پینگ، زمان پاسخ درخواست واقعی Bot API را می‌سنجد.\n"
             "ماشین‌حساب و ابزارهای متن محلی‌اند؛ ترجمه و آب‌وهوا به اینترنت نیاز دارند.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:extensions":
+        rows = [
+            [button("⌨️ انیمیشن تایپ", "input:extension_animation")],
+            [button("🧩 انیمیشن کلمه‌ای", "input:extension_animation")],
+            [button("✨ انیمیشن چشمک", "input:extension_animation")],
+            [button("⏳ پیام با حذف خودکار", "input:extension_selfdestruct")],
+            [button("💵 نرخ زنده ارز و طلا", "tool:currency")],
+            [button("🔙 بازگشت", "menu:tools")],
+        ]
+        await query.edit_message_text(
+            "🧩 افزونه‌های SELFIX\n"
+            "انیمیشن و پیام زمان‌دار از طریق نشست حساب شخصی اجرا می‌شوند.\n"
+            "مدت خودحذف: ۵ ثانیه تا یک ساعت.",
             reply_markup=_inline(rows),
         )
         return
@@ -1162,10 +1211,16 @@ async def _direct_panel_callback(query, context, data: str):
         return
 
     if data == "direct:tool:currency":
+        try:
+            config = RatesConfig.from_env()
+            snapshot = await get_rates(config, force=True)
+            text = format_snapshot(snapshot, config)
+        except Exception:
+            logger.exception("Panel rates lookup failed")
+            text = "❌ دریافت نرخ‌ها ناموفق بود؛ کمی بعد دوباره تلاش کن."
         await query.edit_message_text(
-            "منبع زنده و قابل‌اعتماد نرخ ارز و طلای بازار ایران هنوز پیکربندی نشده است؛ "
-            "برای جلوگیری از نمایش عدد ساختگی، فعلاً قیمتی ارائه نمی‌شود.",
-            reply_markup=_inline([[button("بازگشت", "menu:tools")]]),
+            text,
+            reply_markup=_inline([[button("🔄 به‌روزرسانی نرخ‌ها", "tool:currency")], [button("بازگشت", "menu:tools")]]),
         )
         return
 
@@ -1245,6 +1300,8 @@ async def _direct_panel_callback(query, context, data: str):
             "tool_calculate": "عبارت ریاضی را بفرست؛ نمونه: (12 + 8) * 3",
             "tool_translate": "کد زبان مقصد و متن را بفرست؛ نمونه: en سلام",
             "tool_weather": "نام شهر را بفرست؛ نمونه: Paris یا Tehran",
+            "extension_animation": "سبک و متن را بفرست؛ نمونه: تایپ سلام دنیا یا word hello world یا چشمک متن",
+            "extension_selfdestruct": "مدت و متن پیام را بفرست؛ نمونه: 30s این پیام پس از ۳۰ ثانیه حذف می‌شود (حداکثر یک ساعت).",
             "text_base64_encode": "متن را برای تبدیل به Base64 بفرست.",
             "text_base64_decode": "رشته Base64 را برای رمزگشایی بفرست.",
             "text_hash": "متن را برای محاسبه SHA-256 بفرست.",
@@ -1390,6 +1447,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "tool_ping": "direct:tool:ping",
         "tool_info": "direct:tool:info",
         "tool_currency": "direct:tool:currency",
+        "tool_extensions": "direct:menu:extensions",
         "menu_group": "direct:menu:groups",
         "menu_media": "direct:menu:media",
         "menu_tools": "direct:menu:tools",

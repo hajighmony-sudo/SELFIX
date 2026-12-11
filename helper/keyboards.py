@@ -163,6 +163,7 @@ def tools_menu():
             _btn("💵 ارز و طلا", "tool_currency"),
             _btn("🌦 آب‌وهوا", "tool_weather"),
         ],
+        [_btn("🧩 افزونه‌ها و انیمیشن", "tool_extensions")],
         [_btn("🧰 ابزارهای متنی", "menu:texttools")],
         [_btn("🔙 بازگشت", "back_main")],
     ])

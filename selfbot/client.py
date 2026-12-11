@@ -1033,6 +1033,13 @@ class SelfBot:
                     ok, detail = await self.media.video_note_from_message_link(
                         payload.get("url", ""), chat_id=chat_id
                     )
+                elif task_type == "selfbot_command":
+                    command = str(payload.get("command", "")).strip()
+                    if not command.startswith((".anim ", ".selfdestruct ")):
+                        raise ValueError("فرمان افزونه مجاز نیست")
+                    await self.client.send_message("me", command)
+                    detail = "فرمان افزونه به Saved Messages حساب شخصی فرستاده شد."
+                    ok = True
                 elif task_type in {"user_block", "user_unblock"}:
                     target = payload.get("target", "")
                     entity = await self.client.get_entity(int(target) if str(target).isdigit() else target)
