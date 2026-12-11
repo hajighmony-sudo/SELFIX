@@ -5,16 +5,16 @@ async function tg(env,method,payload){const r=await fetch("https://api.telegram.
 const b=(text,data,style="primary")=>({text,callback_data:data,style});
 const kb=(rows)=>({inline_keyboard:rows});
 const back=(to="main")=>kb([[b("↩️ بازگشت","nav:"+to,"danger")]]);
-const main=()=>kb([[b("👤 پروفایل","nav:profile"),b("💬 پیام‌رسانی","nav:messaging")],[b("🛡 امنیت و حفاظت","nav:security"),b("👥 گروه و کانال","nav:groups")],[b("📥 رسانه و دانلود","nav:media"),b("🧰 جعبه ابزار","nav:tools")],[b("🤖 هوش مصنوعی AI","nav:ai")],[b("💎 اختصاصی VTR","nav:vtr")],[b("ℹ️ راهنما و وضعیت","nav:help")]]);
+const main=()=>kb([[b("👤 پروفایل ربات","nav:profile"),b("💬 پیام‌رسانی","nav:messaging")],[b("🛡 امنیت گروه","nav:security"),b("👥 مدیریت گروه‌ها","nav:groups")],[b("📥 رسانه و فایل","nav:media"),b("🧰 جعبه ابزار","nav:tools")],[b("🤖 هوش مصنوعی","nav:ai")],[b("ℹ️ راهنما و وضعیت","nav:help")]]);
 const menus={
- profile:{title:"👤 پروفایل ربات",rows:[[b("🆔 اطلاعات ربات","profile:info"),b("🕒 ساعت سرور","profile:clock")],[b("↩️ بازگشت","nav:main")]],body:"اطلاعات واقعی ربات و زمان UTC سرور. تغییر پروفایل حساب شخصی با Bot API ممکن نیست."},
- messaging:{title:"💬 پیام‌رسانی",rows:[[b("🤖 پاسخ‌گوی خودکار","msg:auto"),b("📜 منشی و پیام غیبت","msg:away")],[b("🔑 پاسخ کلمه‌ای","msg:rules"),b("🧹 پاک‌سازی قوانین","msg:clear")],[b("↩️ بازگشت","nav:main")]],body:"پاسخ‌گویی فقط در گفتگوهایی انجام می‌شود که پیام به ربات برسد؛ ربات به پیام‌های خصوصی دیگران دسترسی عمومی ندارد."},
- security:{title:"🛡 امنیت و حفاظت",rows:[[b("🚫 ضدلینک سراسری","sec:links"),b("⏱ ضداسپم سراسری","sec:spam")],[b("🔤 فیلتر واژه سراسری","sec:words")],[b("↩️ بازگشت","nav:main")]],body:"در گروه: /lock links|username|photos|stickers|gifs|forwards|replies|videos|audio|documents|voice|video_notes و /unlock نوع. با ریپلای: /mute، /unmute، /ban، /unban. مدیر ربات و مجوزهای لازم الزامی است."},
- groups:{title:"👥 گروه و کانال",rows:[[b("🗂 مدیریت گروه‌های ثبت‌شده","grp:list")],[b("📌 راهنمای قوانین گروه","grp:rules"),b("📊 گزارش کلی","grp:report")],[b("↩️ بازگشت","nav:main")]],body:"فرمان‌ها: /antispam on|off، /filter add|del|list|on|off|clear، /welcome on|off، /forcejoin @channel|off، /setrules متن، /rules، /tagadmins، /report، /id. تنظیمات برای هر گروه جدا ذخیره می‌شوند."},
- media:{title:"📥 رسانه و دانلود",rows:[[b("🖼 دریافت اطلاعات فایل","media:file"),b("📝 تبدیل متن","media:text")],[b("↩️ بازگشت","nav:main")]],body:"ربات می‌تواند فایل‌هایی را که برایش ارسال می‌کنی بررسی کند؛ دانلود از سایت‌های ثالث به سرویس جداگانه و مجاز نیاز دارد."},
- tools:{title:"🧰 جعبه ابزار",rows:[[b("📥 خدمات دانلود","tool:downloads"),b("🔍 خدمات جستجو","tool:search")],[b("ℹ️ خدمات اطلاعاتی","tool:info")],[b("🧮 ماشین‌حساب","tool:calc"),b("🔎 شناسه چت","tool:id")],[b("📈 وضعیت سرویس","tool:status")],[b("↩️ بازگشت","nav:main")]],body:"دسترسی‌ها از مسیر رسمی سرویس‌ها ارائه می‌شوند؛ دانلود محتوای خصوصی یا دارای حق نشر بدون مجوز پشتیبانی نمی‌شود."},
- ai:{title:"🤖 هوش مصنوعی",rows:[[b("✨ Gemini","ai:gemini"),b("🧠 DeepSeek","ai:deepseek")],[b("🤖 ChatGPT","ai:openai")],[b("↩️ بازگشت","nav:main")]],body:"برای پاسخ واقعی، کلید سرویس‌دهنده باید به‌صورت Secret در تنظیمات Worker تعریف شود؛ هرگز آن را در چت نفرست."},
- vtr:{title:"💎 اختصاصی VTR",rows:[[b("📋 مشخصات نسخه","vtr:about"),b("🧪 آزمایش اتصال","tool:status")],[b("↩️ بازگشت","nav:main")]],body:"بخش اختصاصی پنل."}
+ profile:{title:"👤 پروفایل ربات",rows:[[b("🆔 اطلاعات واقعی ربات","profile:info"),b("🕒 زمان سرور","profile:clock")],[b("↩️ بازگشت","nav:main")]],body:"این بخش اطلاعات Bot API را نمایش می‌دهد. تغییر نام، بیو و عکس حساب شخصی فقط از مسیر سلف‌اکانت ممکن است."},
+ messaging:{title:"💬 پیام‌رسانی",rows:[[b("🤖 پاسخ خودکار","msg:auto"),b("🕒 منشی / حالت غیبت","msg:away")],[b("🔑 راهنمای پاسخ کلمه‌ای","msg:rules"),b("🧹 پاک‌سازی قوانین","msg:clear")],[b("↩️ بازگشت","nav:main")]],body:"قوانین پاسخ‌گویی با /rule کلمه = پاسخ ساخته می‌شوند. مدیریت پیام‌های خصوصی دیگران فقط در گفتگوهایی ممکن است که پیام به ربات برسد."},
+ security:{title:"🛡 امنیت گروه",rows:[[b("🔗 ضدلینک سراسری","sec:links"),b("⏱ ضداسپم سراسری","sec:spam")],[b("🔤 فیلتر واژه سراسری","sec:words")],[b("↩️ بازگشت","nav:main")]],body:"قفل‌ها و فیلترها فقط در گروه‌هایی اجرا می‌شوند که ربات عضو آن‌هاست و مجوز حذف پیام دارد. فرمان‌ها: /lock نوع و /unlock نوع."},
+ groups:{title:"👥 مدیریت گروه‌ها",rows:[[b("🗂 فهرست گروه‌های ثبت‌شده","grp:list")],[b("👋 خوش‌آمدگویی","grp:welcome"),b("📋 راهنمای قوانین","grp:rules")],[b("📊 گزارش گروه‌ها","grp:report")],[b("↩️ بازگشت","nav:main")]],body:"فرمان‌ها در گروه: /antispam on|off، /filter add|del|list|on|off|clear، /welcome on|off، /forcejoin @channel|off، /setrules متن، /rules، /tagadmins، /report، /id. تنظیمات هر گروه جدا ذخیره می‌شود."},
+ media:{title:"📥 رسانه و فایل",rows:[[b("📄 راهنمای مشخصات فایل","media:file")],[b("↩️ بازگشت","nav:main")]],body:"فایل یا رسانه را در گفتگوی خصوصی ربات ارسال کن تا نوع، اندازه و مشخصات قابل‌دسترسی نمایش داده شود. این Worker فایل را دانلود یا تبدیل نمی‌کند."},
+ tools:{title:"🧰 جعبه ابزار",rows:[[b("🧮 ماشین‌حساب","tool:calc"),b("🔎 شناسه گفتگو","tool:id")],[b("📶 وضعیت واقعی سرویس","tool:status")],[b("📚 جستجوی ویکی‌پدیا","tool:wiki"),b("💱 نرخ ارز مرجع","tool:fx")],[b("₿ قیمت رمزارز","tool:crypto")],[b("↩️ بازگشت","nav:main")]],body:"برای شروع هر ابزار، دکمه آن را بزن و ورودی را در پیام بعدی بفرست. نرخ‌ها فقط از API منبع اعلام‌شده خوانده می‌شوند."},
+ ai:{title:"🤖 هوش مصنوعی",rows:[[b("✨ Gemini","ai:gemini"),b("🤖 ChatGPT","ai:openai")],[b("🧠 DeepSeek","ai:deepseek")],[b("💻 متخصص برنامه‌نویسی","ai:role:programming")],[b("✍️ متخصص نویسندگی","ai:role:writing"),b("🌐 متخصص ترجمه","ai:role:translation")],[b("📚 متخصص آموزشی","ai:role:study"),b("🧩 متخصص عمومی","ai:role:general")],[b("↩️ بازگشت","nav:main")]],body:"برای پاسخ واقعی، کلید سرویس‌دهنده باید به‌صورت Secret در Worker تعریف شده باشد. سپس /ai متن پرسش را بفرست. کلید را در تلگرام ارسال نکن."},
+ help:{title:"ℹ️ راهنما و وضعیت",rows:[[b("📶 بررسی اتصال و پایگاه داده","tool:status")],[b("↩️ بازگشت","nav:main")]],body:"فرمان‌ها: /start، /panel، /help، /id، /ping، /calc، /ai، /rule، /rules، /ruledelete، /ruleclear و .خاموشی. روشن‌سازی پس از خاموشی فقط با /start مالک در گفتگوی خصوصی انجام می‌شود."}
 };
 async function panel(env,chatId,messageId=null,title="SELFIX | پنل مدیریت"){
  const p={chat_id:chatId,text:title+"\n\nیک بخش را انتخاب کن. تنظیمات ذخیره می‌شوند و قابلیت‌های گروهی به مجوزهای ربات وابسته‌اند.",reply_markup:main()};
@@ -32,9 +32,12 @@ async function send(env,chatId,text,extra={}){return tg(env,"sendMessage",{chat_
 async function aiReply(env,provider,prompt){
  const config={gemini:{key:env.GEMINI_API_KEY,url:"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="},openai:{key:env.OPENAI_API_KEY,url:"https://api.openai.com/v1/chat/completions"},deepseek:{key:env.DEEPSEEK_API_KEY,url:"https://api.deepseek.com/chat/completions"}}[provider];
  if(!config?.key) return "این سرویس هنوز پیکربندی نشده است. مدیر باید کلید آن را در Secrets محیط Worker تنظیم کند.";
+ const role=await setting(env,"global","ai_role","general");
+ const instructions={programming:"نقش تو متخصص برنامه‌نویسی است. پاسخ فنی، دقیق و مرحله‌ای بده و کد امن و قابل‌آزمایش ارائه کن.",writing:"نقش تو ویراستار و نویسنده است. متن روشن، منسجم و متناسب با هدف کاربر تولید کن.",translation:"نقش تو مترجم حرفه‌ای است. معنی و لحن متن را حفظ کن و از توضیح اضافه خودداری کن.",study:"نقش تو آموزگار است. مفاهیم را ساده، مرحله‌ای و با مثال آموزشی توضیح بده.",general:"به‌عنوان دستیار عمومی، دقیق و بی‌طرف پاسخ بده."};
+ const input="دستور نقش: "+(instructions[role]||instructions.general)+"\n\nدرخواست کاربر: "+prompt.slice(0,5500);
  let response;
- if(provider==="gemini"){response=await fetch(config.url+encodeURIComponent(config.key),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt.slice(0,6000)}]}]})});const j=await response.json();if(!response.ok)throw new Error("AI provider error");return j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("\n")||"پاسخی دریافت نشد.";}
- response=await fetch(config.url,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+config.key},body:JSON.stringify({model:provider==="deepseek"?"deepseek-chat":"gpt-4o-mini",messages:[{role:"user",content:prompt.slice(0,6000)}],max_tokens:700})});
+ if(provider==="gemini"){response=await fetch(config.url+encodeURIComponent(config.key),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:input}]}]})});const j=await response.json();if(!response.ok)throw new Error("AI provider error");return j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("\n")||"پاسخی دریافت نشد.";}
+ response=await fetch(config.url,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+config.key},body:JSON.stringify({model:provider==="deepseek"?"deepseek-chat":"gpt-4o-mini",messages:[{role:"user",content:input}],max_tokens:900})});
  const j=await response.json();if(!response.ok)throw new Error("AI provider error");return j.choices?.[0]?.message?.content||"پاسخی دریافت نشد.";
 }
 function calculateExpression(source){
@@ -59,12 +62,17 @@ async function runToolInput(env,chat,k,q){
  const url=toolSearchUrl(k,s);await send(env,chat,"برای مشاهده نتیجه، منبع اصلی را باز کن. این ابزار دانلود محتوای خصوصی یا محافظت‌شده را دور نمی‌زند.",{reply_markup:kb([[{text:"🔎 بازکردن "+(toolbox[k]?.[0]||"سرویس"),url}]])});
 }
 async function handlePrivate(m,env){
- const chat=m.chat.id,txt=(m.text||"").trim(),isOwner=String(m.from.id)===String(env.OWNER_ID);
- if(!isOwner){if(m.chat.type==="private")await send(env,chat,"این ربات در حال حاضر خصوصی و مخصوص مدیر تنظیم شده است.");return;}
- if(/^\/start\b|^\/panel\b|^پنل$/i.test(txt)){await panel(env,chat);return;}
- if(/^\/help\b/i.test(txt)){await send(env,chat,"دستورات: /start /panel /help /id /ping /calc /ai /rule /rules /ruledelete /ruleclear\nبرای باز کردن پنل، «پنل» را بفرست.");return;}
+ const chat=m.chat.id,txt=(m.text||"").trim(),isOwner=String(m.from?.id||"")===String(env.OWNER_ID);
+ if(!isOwner){if(m.chat.type==="private")await send(env,chat,"این ربات خصوصی و مخصوص مدیر تنظیم شده است.");return;}
+ if(/^\/start(?:@[A-Za-z0-9_]+)?(?:\s+.*)?$/i.test(txt)){await setSetting(env,"global","runtime_enabled","1");await panel(env,chat);return;}
+ if(txt===".خاموشی"){await setSetting(env,"global","runtime_enabled","0");await send(env,chat,"⛔️ ربات در حالت خاموشی قرار گرفت. برای روشن‌کردن، /start را در گفتگوی خصوصی ربات بفرست.");return;}
+ if(await setting(env,"global","runtime_enabled","1")!=="1"){await send(env,chat,"⛔️ ربات خاموش است. برای راه‌اندازی مجدد /start را بفرست.");return;}
+ if(/^\/panel\b|^پنل$/i.test(txt)){await panel(env,chat);return;}
+ if(/^\/help\b/i.test(txt)){await send(env,chat,"دستورات: /start /panel /help /id /ping /calc /ai /rule /rules /ruledelete /ruleclear و .خاموشی");return;}
  if(/^\/id\b/i.test(txt)){await send(env,chat,"شناسه گفتگو: "+chat+"\nشناسه کاربر: "+m.from.id);return;}
  if(/^\/ping\b/i.test(txt)){const started=Date.now();try{await tg(env,"getMe",{});await send(env,chat,"زمان پاسخ Telegram API: "+(Date.now()-started)+" ms");}catch{await send(env,chat,"ارتباط با Telegram API برقرار نشد.");}return;}
+ const media=m.photo?.[m.photo.length-1]||m.document||m.video||m.animation||m.audio||m.voice||m.video_note||m.sticker;
+ if(media){const kind=m.photo?"عکس":m.document?"سند":m.video?"ویدیو":m.animation?"گیف":m.audio?"صوت":m.voice?"ویس":m.video_note?"ویدیو گرد":"استیکر";const size=Number(media.file_size||0);const details=["نوع: "+kind,size?"حجم: "+(size/1024/1024).toFixed(2)+" مگابایت":null,m.document?.file_name?"نام فایل: "+m.document.file_name:null,m.document?.mime_type?"نوع MIME: "+m.document.mime_type:null].filter(Boolean).join("\n");await send(env,chat,"📎 مشخصات رسانه\n"+details+"\n\nاین Worker فقط اطلاعاتی را که Telegram ارائه می‌کند نمایش می‌دهد؛ دانلود و تبدیل فایل در این بخش فعال نیست.");return;}
  const pendingTool=await setting(env,chat,"tool_mode","");
  if(pendingTool&&txt&&!txt.startsWith("/")){await setSetting(env,chat,"tool_mode","");if(pendingTool==="calc"){try{await send(env,chat,"نتیجه: "+calculateExpression(txt));}catch{await send(env,chat,"عبارت نامعتبر است. فقط عملیات پایه و پرانتز پشتیبانی می‌شود.");}return;}await runToolInput(env,chat,pendingTool,txt);return;}
  if(txt.startsWith("/ai ")){const row=await env.DB.prepare("SELECT value FROM selfix_settings WHERE chat_id=? AND key='ai_provider'").bind(String(chat)).first();const provider=row?.value||"gemini";try{await send(env,chat,await aiReply(env,provider,txt.slice(4)));}catch{await send(env,chat,"ارتباط با سرویس هوش مصنوعی ناموفق بود. تنظیمات کلید و سهمیه را بررسی کن.");}return;}
@@ -97,6 +105,8 @@ async function groupCommand(m,env,chat,txt){
 }
 async function handleGroup(m,env){
  const chat=m.chat.id,txt=(m.text||m.caption||"").trim(),key=String(chat);
+ if(txt===".خاموشی"&&String(m.from?.id||"")===String(env.OWNER_ID)){await setSetting(env,"global","runtime_enabled","0");await send(env,chat,"⛔️ ربات در حالت خاموشی قرار گرفت. برای روشن‌کردن، /start را در گفتگوی خصوصی ربات بفرست.");return;}
+ if(await setting(env,"global","runtime_enabled","1")!=="1")return;
  try{await env.DB.prepare("INSERT INTO selfix_known_groups(chat_id,title,type,last_seen) VALUES(?,?,?,?) ON CONFLICT(chat_id) DO UPDATE SET title=excluded.title,type=excluded.type,last_seen=excluded.last_seen").bind(key,(m.chat.title||m.chat.username||"گروه بدون نام").slice(0,200),m.chat.type,new Date().toISOString()).run();}catch{}
  if(txt.startsWith("/")&&await groupCommand(m,env,chat,txt))return;
  const del=async()=>{try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}};
