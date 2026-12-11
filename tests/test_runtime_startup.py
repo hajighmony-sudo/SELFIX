@@ -16,8 +16,10 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
             return None
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
-            runtime.login_manager, "get_session", side_effect=get_session
-        ), patch.object(runtime, "run_selfbot", new_callable=AsyncMock) as start_client:
+            runtime, "is_runtime_enabled", side_effect=[True]
+        ), patch.object(runtime.login_manager, "get_session", side_effect=get_session), patch.object(
+            runtime, "run_selfbot", new_callable=AsyncMock
+        ) as start_client:
             await runtime.main()
 
         self.assertEqual(calls, ["database", ("session", runtime.settings.OWNER_ID)])
@@ -37,8 +39,10 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
             calls.append(("client", session_string))
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
-            runtime.login_manager, "get_session", side_effect=get_session
-        ), patch.object(runtime, "run_selfbot", side_effect=start_client):
+            runtime, "is_runtime_enabled", side_effect=[True, False]
+        ), patch.object(runtime.login_manager, "get_session", side_effect=get_session), patch.object(
+            runtime, "run_selfbot", side_effect=start_client
+        ):
             await runtime.main()
 
         self.assertEqual(calls, ["database", "session", ("client", "test-session")])
