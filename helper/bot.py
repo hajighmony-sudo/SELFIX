@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import re
+import pytz
 from telegram import Update, InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler, MessageHandler, InlineQueryHandler,
@@ -345,6 +346,20 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
                 owner_id, owner_id, "selfbot_command", {"command": command}
             )
             answer = f"درخواست تغییر پروفایل ثبت شد (شناسه کار: {task})."
+        elif kind == "profile_timezone":
+            try:
+                timezone_name = pytz.timezone(value).zone
+            except Exception as exc:
+                raise ValueError("منطقه زمانی معتبر نیست؛ نمونه: Europe/Paris یا Asia/Tehran") from exc
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(UserSettings).where(UserSettings.user_id == owner_id))
+                setting = result.scalar_one_or_none()
+                if setting is None:
+                    setting = UserSettings(user_id=owner_id)
+                    session.add(setting)
+                setting.timezone = timezone_name
+                await session.commit()
+            answer = f"منطقه زمانی ساعت زنده روی {timezone_name} تنظیم شد."
         elif kind == "secretary_text":
             if not value or len(value) > 2000:
                 raise ValueError("متن باید بین ۱ تا ۲۰۰۰ نویسه باشد")
@@ -1489,6 +1504,7 @@ async def _direct_panel_callback(query, context, data: str):
             "profile_name": "نام جدید پروفایل را بفرست (حداکثر ۶۴ نویسه).",
             "profile_bio": "بیوی جدید پروفایل را بفرست (حداکثر ۷۰ نویسه).",
             "profile_copy": "یوزرنیم یا شناسه عددی فرد را برای کپی اطلاعات عمومی پروفایل بفرست.",
+            "profile_timezone": "منطقه زمانی IANA را بفرست؛ نمونه Europe/Paris.",
             "group_add": "شناسه عددی گروه را بفرست؛ نمونه: -1001234567890",
             "secretary_text": "متن جدید منشی را بفرست.",
             "secretary_delay": "تأخیر منشی را به ثانیه (۰ تا ۳۰۰) بفرست.",
@@ -1877,6 +1893,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("👤 **پروفایل**", reply_markup=profile_menu(), parse_mode="Markdown")
     elif data == "profile_clock":
         await query.edit_message_text("⏰ **ساعت زنده**", reply_markup=clock_menu(), parse_mode="Markdown")
+    elif data == "clock_timezone":
+        await _ask_panel_input(
+            query, context, "profile_timezone",
+            "منطقه زمانی خودت را با نام IANA بفرست؛ نمونه: Europe/Paris یا Asia/Tehran. تلگرام منطقه زمانی دستگاه را به ربات نمی‌دهد.",
+            chat_id=query.from_user.id,
+        )
     elif data.startswith("clock_"):
         commands = {
             "on_name": ".ساعت روشن اسم",
@@ -2129,6 +2151,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="Markdown",
         )
     elif data.startswith("cheat_"):
+        await _direct_panel_callback(query, context, "direct:" + data)
+    elif data.startswith("cheat_legacy_"):
         game_commands = {
             "cheat_basket": ".بسکتبال",
             "cheat_football": ".فوتبال",
