@@ -7,6 +7,7 @@ provider endpoints and never logs request headers or credentials.
 from __future__ import annotations
 
 import logging
+import asyncio
 from typing import Optional
 
 import aiohttp
@@ -318,7 +319,7 @@ class AIService:
             if not answer:
                 raise RuntimeError("مدل پاسخ متنی برنگرداند.")
             return answer[:12000]
-        except asyncio_timeout_error():
+        except asyncio.TimeoutError:
             raise RuntimeError("زمان پاسخ سرویس هوش مصنوعی تمام شد؛ دوباره تلاش کن.")
         except aiohttp.ClientError as exc:
             logger.warning("AI provider request failed for %s: %s", provider, type(exc).__name__)
@@ -331,8 +332,3 @@ class AIService:
         if api_key:
             message = message.replace(api_key, "[REDACTED]")
         return "خطای سرویس هوش مصنوعی: " + message[:240]
-
-
-def asyncio_timeout_error():
-    import asyncio
-    return asyncio.TimeoutError
