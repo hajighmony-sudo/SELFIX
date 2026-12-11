@@ -132,7 +132,7 @@ class SelfBot:
                 await event.edit("❌ دریافت فهرست دستگاه‌ها ناموفق بود؛ بعداً دوباره تلاش کن.")
 
         # ---- گزارش زنده وضعیت سلف ----
-        @c.on(self.cmd(r"^\\.?وضعیت سلف$"))
+        @c.on(self.cmd(r"^\.وضعیت سلف$"))
         async def live_status_cmd(event):
             me = await c.get_me()
             runtime_enabled = await is_runtime_enabled(me.id)
@@ -191,7 +191,7 @@ class SelfBot:
                 "",
                 "این گزارش از داخل پردازش متصل سلف ساخته شده است؛ روشن‌بودن یک گزینه به معنی اجرای موفق آن در همه گفتگوها نیست.",
             ]
-            await event.edit("\\n".join(lines), parse_mode=None)
+            await event.edit("\n".join(lines), parse_mode=None)
 
         # ---- پروفایل ----
         @c.on(self.cmd(r"^(?:\.?کپی پروفایل|\.?copy)(?:\s+(.+))?$"))
