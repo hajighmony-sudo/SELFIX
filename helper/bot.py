@@ -15,13 +15,13 @@ from telegram.ext import (
 from config.settings import settings
 from helper.login import login_manager
 from helper.keyboards import (
-    main_menu, profile_menu, clock_menu, messaging_menu,
+    main_menu, dashboard_menu, profile_menu, clock_menu, messaging_menu,
     security_menu, locks_menu, group_menu, media_menu, tools_menu,
     action_menu, cheat_menu, back_main, back_to, ai_menu, specialist_menu
 )
 from sqlalchemy import select, delete
 from database.db import init_db, AsyncSessionLocal
-from database.models import (ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord, UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings, ChatGuard, LockSettings, SelfbotTask, SilenceList)
+from database.models import (ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord, UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings, ChatGuard, LockSettings, SelfbotTask, SilenceList, AuthorizedSelfbotUser, SessionData)
 from services.groups import GroupsService
 from services.ai import AIService, PROVIDERS
 from services.tools import _safe_calculate, translate_text, current_weather_text
@@ -194,16 +194,106 @@ async def _login_alert_status(user_id: int) -> bool:
         return True if setting is None else bool(setting.enabled)
 
 
-def _is_owner(user_id):
-    return user_id == settings.OWNER_ID
+# Access is granted per Telegram user ID. Only the configured owner can manage grants.
+_AUTHORIZED_USER_IDS = {int(settings.OWNER_ID)}
 
+
+async def _refresh_authorized_users():
+    async with AsyncSessionLocal() as db:
+        ids = (await db.execute(
+            select(AuthorizedSelfbotUser.user_id).where(AuthorizedSelfbotUser.enabled.is_(True))
+        )).scalars().all()
+    _AUTHORIZED_USER_IDS.clear()
+    _AUTHORIZED_USER_IDS.add(int(settings.OWNER_ID))
+    _AUTHORIZED_USER_IDS.update(int(value) for value in ids)
+
+
+def _is_owner(user_id):
+    return user_id is not None and int(user_id) in _AUTHORIZED_USER_IDS
+
+
+def _is_admin(user_id):
+    return user_id is not None and int(user_id) == int(settings.OWNER_ID)
+
+
+async def _dashboard_users_keyboard():
+    async with AsyncSessionLocal() as db:
+        users = (await db.execute(
+            select(AuthorizedSelfbotUser).where(AuthorizedSelfbotUser.enabled.is_(True))
+            .order_by(AuthorizedSelfbotUser.created_at.desc()).limit(40)
+        )).scalars().all()
+    rows = [[InlineKeyboardButton(
+        f"❌ حذف دسترسی {item.user_id}", callback_data=f"admin:revoke:{item.user_id}"
+    )] for item in users]
+    rows.append([InlineKeyboardButton("🔙 بازگشت", callback_data="back_main")])
+    return InlineKeyboardMarkup(rows)
+
+
+async def dashboard_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user, message = update.effective_user, update.effective_message
+    if not user or not message or not _is_owner(user.id):
+        return
+    value = (message.text or "").strip()
+    if context.user_data.get("awaiting_authorized_user"):
+        if not _is_admin(user.id):
+            context.user_data.pop("awaiting_authorized_user", None)
+            return
+        if not re.fullmatch(r"[1-9][0-9]{4,19}", value):
+            await message.reply_text("شناسه عددی معتبر تلگرام را بفرست؛ فقط عدد، بدون @.")
+            return
+        target_id = int(value)
+        if target_id == int(settings.OWNER_ID):
+            context.user_data.pop("awaiting_authorized_user", None)
+            return await message.reply_text("مدیر اصلی از قبل دسترسی کامل دارد.")
+        async with AsyncSessionLocal() as db:
+            row = await db.get(AuthorizedSelfbotUser, target_id)
+            if row is None:
+                db.add(AuthorizedSelfbotUser(user_id=target_id, granted_by=int(settings.OWNER_ID), enabled=True))
+            else:
+                row.granted_by, row.enabled = int(settings.OWNER_ID), True
+            await db.commit()
+        await _refresh_authorized_users()
+        context.user_data.pop("awaiting_authorized_user", None)
+        return await message.reply_text(
+            f"✅ دسترسی ساخت سلف شخصی برای {target_id} فعال شد. کاربر باید /start بزند و حساب خودش را با QR رسمی متصل کند.",
+            reply_markup=dashboard_menu(is_admin=True),
+        )
+    if value == "➕ افزودن کاربر":
+        if not _is_admin(user.id):
+            return await message.reply_text("⛔ فقط مدیر اصلی مجاز است.")
+        context.user_data["awaiting_authorized_user"] = True
+        return await message.reply_text("آیدی عددی تلگرام کاربر را بفرست.")
+    if value == "👥 مدیریت کاربران":
+        if not _is_admin(user.id):
+            return await message.reply_text("⛔ فقط مدیر اصلی مجاز است.")
+        return await message.reply_text("کاربران دارای مجوز:", reply_markup=await _dashboard_users_keyboard())
+    if value == "🧩 پنل امکانات":
+        return await message.reply_text("پنل امکانات حساب شخصی خودت:", reply_markup=main_menu())
+    if value == "🔗 اتصال سلف":
+        ok, info, qr_image = await login_manager.start_qr_login(user.id)
+        if not ok or qr_image is None:
+            return await message.reply_text("❌ " + info)
+        await message.reply_photo(photo=qr_image, caption=info)
+        asyncio.create_task(_complete_qr_login(user.id, context.bot))
+        return
+    if value == "📊 وضعیت سلف":
+        active = await login_manager.get_session(user.id)
+        return await message.reply_text(
+            "🟢 حساب متصل است." if active else "⚪ حسابی متصل نشده است.",
+            reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
+        )
+    if value == "📚 راهنما":
+        return await message.reply_text(
+            "هر کاربر تنظیمات و نشست مستقل دارد. اتصال فقط با QR رسمی تلگرام انجام می‌شود؛ کد ورود و رمز دومرحله‌ای را در ربات نفرست.",
+            reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
+        )
 
 async def runtime_gate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """While globally disabled, accept only the owner's /start and .خاموشی."""
     if await is_runtime_enabled():
         return
     user = update.effective_user
-    if user is None or not _is_owner(user.id):
+    if user is None or not _is_admin(user.id):
         raise ApplicationHandlerStop
 
     message = update.effective_message
@@ -221,7 +311,7 @@ async def runtime_gate(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def shutdown_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not _is_owner(update.effective_user.id):
+    if not _is_admin(update.effective_user.id):
         return
     await set_runtime_enabled(False)
     await update.effective_message.reply_text(
@@ -255,22 +345,22 @@ async def inline_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not _is_owner(user.id):
-        await update.message.reply_text("⛔️ شما دسترسی ندارید.")
+        await update.message.reply_text("⛔️ دسترسی ساخت سلف برای شما فعال نیست. از مدیر ربات درخواست دسترسی کن.")
         return
     if update.effective_chat.type != "private":
-        await update.message.reply_text("برای روشن‌کردن سیستم، /start را در گفتگوی خصوصی ربات بفرست.")
+        await update.message.reply_text("داشبورد و اتصال حساب فقط در گفتگوی خصوصی ربات انجام می‌شود.")
         return
-    await set_runtime_enabled(True)
+    if _is_admin(user.id):
+        await set_runtime_enabled(True)
     await update.message.reply_text(
-        f"سلام {user.first_name} 👋\n\n✅ ربات و سلف دوباره فعال شدند.\nبه **پنل سلف‌بات SELFIX** خوش اومدی.\nبرای لاگین سلف: /login",
-        reply_markup=main_menu(),
-        parse_mode="Markdown"
+        f"سلام {user.first_name} 👋\n\nبه داشبورد SELFIX خوش آمدی. تنظیمات و نشست این حساب مستقل است.",
+        reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
     )
 
 async def panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
         return
-    await update.message.reply_text("🎛 **پنل اصلی سلف‌بات SELFIX**", reply_markup=main_menu(), parse_mode="Markdown")
+    await update.message.reply_text("🎛 داشبورد SELFIX", reply_markup=dashboard_menu(is_admin=_is_admin(update.effective_user.id)))
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1645,6 +1735,24 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     data = query.data
+    if data.startswith("admin:revoke:"):
+        if not _is_admin(query.from_user.id):
+            await query.answer("فقط مدیر اصلی مجاز است.", show_alert=True)
+            return
+        try:
+            target_id = int(data.rsplit(":", 1)[1])
+        except ValueError:
+            await query.answer("شناسه نامعتبر است.", show_alert=True)
+            return
+        async with AsyncSessionLocal() as db:
+            await db.execute(delete(AuthorizedSelfbotUser).where(AuthorizedSelfbotUser.user_id == target_id))
+            await db.execute(delete(SessionData).where(SessionData.user_id == target_id))
+            await db.commit()
+        await login_manager.cancel_login(target_id)
+        await _refresh_authorized_users()
+        await query.answer("دسترسی و نشست ذخیره‌شده حذف شد.", show_alert=True)
+        await query.edit_message_text("کاربر از دسترسی SELFIX حذف شد.")
+        return
     if not _is_owner(query.from_user.id):
         await query.edit_message_text("⛔️ دسترسی ندارید.")
         return
@@ -2352,11 +2460,13 @@ def main():
         ),
         localized_helper_command,
     ))
-    application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_message))
+    application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, dashboard_text), group=0)
+    application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_message), group=1)
     application.add_handler(MessageHandler(
         filters.ChatType.PRIVATE & filters.PHOTO, profile_photo_message
     ))
     application.add_handler(CallbackQueryHandler(button_handler))
+    asyncio.run(_refresh_authorized_users())
     logger.info("Helper Bot started...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
 
