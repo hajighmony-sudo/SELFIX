@@ -234,10 +234,17 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "پاکسازی: .پاکسازی فیلتر",
             reply_markup=back_to("menu_group"),
         )
-    elif data in {"grp_tabchi", "grp_forcejoin", "grp_del", "grp_firstcomment"}:
+    elif data == "grp_forcejoin":
         await query.edit_message_text(
-            "🚧 این گزینه هنوز backend اجرایی ندارد و در حال توسعه است؛ "
-            "فعلاً هیچ پیام یا عضویت خودکاری انجام نمی‌دهد.",
+            "📌 عضویت اجباری در همین گروه تنظیم می‌شود:\n"
+            "روشن: .عضویت اجباری روشن @channel\n"
+            "خاموش: .عضویت اجباری خاموش\n"
+            "سلف باید به کانال دسترسی خواندن و در گروه دسترسی حذف پیام داشته باشد.",
+            reply_markup=back_to("menu_group"),
+        )
+    elif data in {"grp_tabchi", "grp_del", "grp_firstcomment"}:
+        await query.edit_message_text(
+            "🚧 این گزینه هنوز backend اجرایی ندارد؛ هیچ ارسال انبوه، حذف زمان‌بندی‌شده یا کامنت خودکاری اجرا نمی‌شود.",
             reply_markup=back_to("menu_group"),
         )
 
