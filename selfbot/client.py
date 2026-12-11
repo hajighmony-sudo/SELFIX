@@ -518,7 +518,17 @@ class SelfBot:
         @c.on(events.NewMessage(outgoing=True, pattern=re.compile(r"^(?!\\.).+", re.S)))
         async def format_outgoing_message(event):
             raw = event.raw_text or ""
-            if not raw or raw.startswith(("/", ".")) or re.match(r"^(?:فرمت|format)\\s", raw, re.I):
+            command_prefix = (
+                r"^(?:پنل|panel|کپی پروفایل|copy|اسم|setname|بیو|setbio|لوگو|عکس پروفایل|"
+                r"ساعت|clock|منشی|secretary|متن منشی|تایم منشی|پاسخ|ar|لیست پاسخ|arlist|"
+                r"حذف پاسخ|ardel|نوع پاسخ|armatch|پاکسازی پاسخ|arclear|سین|seen|آنلاین|online|"
+                r"اکشن|action|ریکشن|react|نگهبان|guard|قفل|lock|باز|unlock|بلاک|block|آنبلاک|unblock|"
+                r"سکوت|silence|حذف سکوت|unsilence|لیست سکوت|silencelist|پاکسازی سکوت|silenceclear|"
+                r"فضول‌ها|spy|تگ ادمین|tagadmins|ضد اسپم|antispam|فیلتر|filter|دانلود|dl|"
+                r"ویدیو گرد|videonote|round|آیدی|id|info|پینگ|ping|حساب|calc|ترجمه|tr|"
+                r"ارز|currency|arz|فرمت|format)(?:\\s|$)"
+            )
+            if not raw or raw.startswith(("/", ".")) or re.match(command_prefix, raw, re.I):
                 return
             try:
                 me = await c.get_me()
