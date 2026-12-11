@@ -6,7 +6,7 @@ import re
 import time
 from collections import defaultdict, deque
 from telethon import TelegramClient, functions, types
-from sqlalchemy import select, delete, and_
+from sqlalchemy import select, delete, and_, or_
 from database.db import AsyncSessionLocal
 from database.models import GroupSettings, GroupAntiSpamConfig, FilteredWord
 
@@ -263,14 +263,16 @@ class GroupsService:
             if not group_settings or not group_settings.word_filter:
                 return False
             result = await session.execute(
-                select(FilteredWord).where(FilteredWord.user_id == me_id)
+                select(FilteredWord).where(
+                    FilteredWord.user_id == me_id,
+                    or_(
+                        FilteredWord.chat_id.is_(None),
+                        FilteredWord.chat_id == event.chat_id,
+                    ),
+                )
             )
             words = result.scalars().all()
-        for item in words:
-            if item.chat_id is not None and item.chat_id != event.chat_id:
-                continue
-            if item.word and item.word.casefold() in text:
-                return True
+        return any(item.word and item.word.casefold() in text for item in words)
         return False
 
     async def tag_admins(self, chat_id: int) -> str:
