@@ -636,12 +636,469 @@ async def filterword_panel_command(update: Update, context: ContextTypes.DEFAULT
     await update.message.reply_text(reply)
 
 
+
+async def _ask_panel_input(query, context, kind: str, prompt: str, chat_id: int = None, role: str = None):
+    context.user_data["panel_pending"] = {
+        "kind": kind,
+        "chat_id": int(chat_id if chat_id is not None else query.from_user.id),
+        "role": role,
+    }
+    try:
+        await context.bot.send_message(query.from_user.id, prompt)
+        await query.edit_message_text("پیام راهنما به گفتگوی خصوصی هلپر ارسال شد. ورودی را همان‌جا بفرست.")
+    except Exception:
+        context.user_data.pop("panel_pending", None)
+        await query.edit_message_text("ابتدا ربات هلپر را در گفتگوی خصوصی باز و Start کن، سپس دوباره این گزینه را بزن.")
+
+
+async def _direct_panel_callback(query, context, data: str):
+    owner_id = query.from_user.id
+    def button(label, value):
+        return InlineKeyboardButton(label, callback_data="direct:" + value)
+
+    if data == "direct:menu:secretary":
+        s = await _user_settings(owner_id)
+        enabled = bool(s and s.secretary_enabled)
+        text = (s.secretary_text if s else None) or "سلام، فعلاً آنلاین نیستم."
+        delay = s.secretary_delay if s else 10
+        rows = [
+            [button("روشن", "set:secretary:on"), button("خاموش", "set:secretary:off")],
+            [button("تغییر متن", "input:secretary_text"), button("تغییر تأخیر", "input:secretary_delay")],
+            [button("بازگشت", "back:messaging")],
+        ]
+        await query.edit_message_text(
+            "منشی: " + ("روشن" if enabled else "خاموش") + f"\nتأخیر: {delay} ثانیه\nمتن: {text[:300]}",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:autoreply":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutomationSettings).where(AutomationSettings.user_id == owner_id))
+            cfg = result.scalar_one_or_none()
+            items = await session.execute(select(AutoReply).where(AutoReply.user_id == owner_id).order_by(AutoReply.id.desc()).limit(8))
+            replies = list(items.scalars().all())
+        enabled = bool(cfg.auto_reply_enabled) if cfg else True
+        rows = [[button("روشن", "set:autoreply:on"), button("خاموش", "set:autoreply:off")],
+                [button("افزودن پاسخ", "input:auto_reply"), button("پاک‌کردن همه", "autoreply:clear")]]
+        for item in replies:
+            rows.append([button("حذف: " + item.keyword[:24], "autoreply:delete:" + str(item.id))])
+        rows.append([button("بازگشت", "back:messaging")])
+        summary = "\n".join(f"• {x.keyword} → {x.reply_text[:45]}" for x in replies) or "هنوز پاسخی ثبت نشده است."
+        await query.edit_message_text(
+            "پاسخ خودکار: " + ("روشن" if enabled else "خاموش") + "\n" + summary,
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:seen":
+        s = await _user_settings(owner_id)
+        enabled = bool(s and s.auto_seen_enabled)
+        rows = [[button("روشن", "set:seen:on"), button("خاموش", "set:seen:off")],
+                [button("بازگشت", "back:messaging")]]
+        await query.edit_message_text("سین خودکار: " + ("روشن" if enabled else "خاموش"), reply_markup=_inline(rows))
+        return
+
+    if data == "direct:menu:react":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutomationSettings).where(AutomationSettings.user_id == owner_id))
+            cfg = result.scalar_one_or_none()
+            items_result = await session.execute(select(AutoReact).where(AutoReact.user_id == owner_id).limit(10))
+            items = list(items_result.scalars().all())
+        enabled = bool(cfg.auto_react_enabled) if cfg else True
+        rows = [[button("روشن", "set:react:on"), button("خاموش", "set:react:off")],
+                [button("افزودن ایموجی", "input:react_emoji"), button("پاک‌کردن همه", "react:clear")]]
+        rows += [[button("حذف " + item.emoji, "react:delete:" + str(item.id))] for item in items]
+        rows.append([button("بازگشت", "back:messaging")])
+        emoji_text = "، ".join(item.emoji for item in items) or "ایموجی ثبت نشده است."
+        await query.edit_message_text(
+            "واکنش خودکار: " + ("روشن" if enabled else "خاموش") + "\nایموجی‌ها: " + emoji_text,
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:action":
+        actions = [("تایپ", "typing"), ("ضبط ویس", "record_voice"), ("ویدیو گرد", "record_round"),
+                   ("ارسال عکس", "upload_photo"), ("ارسال ویدیو", "upload_video"),
+                   ("ارسال سند", "upload_document"), ("انتخاب استیکر", "choose_sticker"),
+                   ("لغو اکشن", "none")]
+        rows = [[button(label, "action:" + value)] for label, value in actions]
+        rows.append([button("بازگشت", "back:messaging")])
+        await query.edit_message_text("اکشن انتخابی در پاسخ به پیام ورودی اجرا می‌شود؛ یک‌بار و برای همان گفتگو.", reply_markup=_inline(rows))
+        return
+
+    if data == "direct:menu:format":
+        rows = [[button("بولد", "format:bold"), button("ایتالیک", "format:italic")],
+                [button("زیرخط", "format:underline"), button("خط‌خورده", "format:strike")],
+                [button("مونو", "format:code"), button("اسپویلر", "format:spoiler")],
+                [button("خاموش", "format:normal"), button("بازگشت", "back:messaging")]]
+        s = await _user_settings(owner_id)
+        fmt = s.text_format if s else "normal"
+        await query.edit_message_text("قالب فعلی پیام‌های متنی خروجی: " + fmt, reply_markup=_inline(rows))
+        return
+
+    if data == "direct:menu:guard":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(ChatGuard).where(ChatGuard.user_id == owner_id))
+            guard = result.scalar_one_or_none()
+        enabled = bool(guard and guard.enabled)
+        rows = [[button("روشن", "set:guard:on"), button("خاموش", "set:guard:off")],
+                [button("بازگشت", "back:security")]]
+        await query.edit_message_text(
+            "نگهبان چت: " + ("روشن" if enabled else "خاموش") +
+            "\nنسخه فعلی متن پیام‌های حذف/ویرایش‌شده را در حافظه محدود نگه می‌دارد؛ رسانه‌ها بازیابی نمی‌شوند.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:groups":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(GroupSettings).where(GroupSettings.user_id == owner_id).order_by(GroupSettings.chat_id.desc()).limit(20))
+            groups = list(result.scalars().all())
+        rows = [[button(str(item.chat_id), "group:open:" + str(item.chat_id))] for item in groups]
+        rows.append([button("بازگشت", "back:main")])
+        await query.edit_message_text("گروه‌های شناسایی‌شده (شناسه گروه را انتخاب کن):" if groups else "هنوز گروهی ثبت نشده؛ سلف‌بات را در یک گروه فعال کن و دوباره بیا.", reply_markup=_inline(rows))
+        return
+
+    if data.startswith("direct:group:open:"):
+        chat_id = int(data.rsplit(":", 1)[1])
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(GroupSettings).where(GroupSettings.user_id == owner_id, GroupSettings.chat_id == chat_id))
+            group = result.scalar_one_or_none()
+            spam_result = await session.execute(select(GroupAntiSpamConfig).where(GroupAntiSpamConfig.user_id == owner_id, GroupAntiSpamConfig.chat_id == chat_id))
+            spam = spam_result.scalar_one_or_none()
+        if group is None:
+            await query.edit_message_text("گروه پیدا نشد.")
+            return
+        rows = [
+            [button("ضداسپم: " + ("روشن" if group.anti_spam else "خاموش"), f"group:toggle:{chat_id}:anti_spam:{'off' if group.anti_spam else 'on'}")],
+            [button("فیلتر واژه: " + ("روشن" if group.word_filter else "خاموش"), f"group:toggle:{chat_id}:word_filter:{'off' if group.word_filter else 'on'}")],
+            [button("عضویت اجباری: " + ("روشن" if group.force_join else "خاموش"), f"group:toggle:{chat_id}:force_join:{'off' if group.force_join else 'on'}")],
+            [button("افزودن واژه", f"group:word:{chat_id}"), button("ثبت کانال", f"group:channel:{chat_id}")],
+            [button("تگ ادمین‌ها", f"group:admins:{chat_id}"), button("قفل‌های همین گروه", f"locks:open:{chat_id}")],
+            [button("فهرست گروه‌ها", "menu:groups")],
+        ]
+        limits = f"\nآستانه: {spam.max_messages} پیام / {spam.window_seconds} ثانیه" if spam else ""
+        channel = group.force_join_channel or "ثبت نشده"
+        await query.edit_message_text(f"مدیریت گروه {chat_id}\nکانال عضویت اجباری: {channel}{limits}", reply_markup=_inline(rows))
+        return
+
+    if data.startswith("direct:group:toggle:"):
+        _, _, _, chat_text, field, enabled_text = data.split(":")
+        chat_id = int(chat_text)
+        enabled = enabled_text == "on"
+        await _set_group_flag(owner_id, chat_id, field, enabled)
+        await _direct_panel_callback(query, context, "direct:group:open:" + str(chat_id))
+        return
+
+    if data.startswith("direct:group:word:") or data.startswith("direct:group:channel:"):
+        parts = data.split(":")
+        kind = "group_filter_word" if parts[2] == "word" else "group_join_channel"
+        chat_id = int(parts[3])
+        prompt = "واژه موردنظر را بفرست." if kind == "group_filter_word" else "یوزرنیم عمومی کانال را با @ یا بدون آن بفرست."
+        await _ask_panel_input(query, context, kind, prompt, chat_id=chat_id)
+        return
+
+    if data.startswith("direct:group:admins:"):
+        chat_id = int(data.rsplit(":", 1)[1])
+        try:
+            admins = await context.bot.get_chat_administrators(chat_id)
+            names = [getattr(item.user, "full_name", None) or str(item.user.id) for item in admins if not item.user.is_bot]
+            await query.edit_message_text("مدیران گروه:\n" + ("\n".join("• " + name for name in names[:50]) if names else "مدیری پیدا نشد."))
+        except Exception as exc:
+            await query.edit_message_text("دریافت فهرست مدیران ممکن نشد؛ ربات باید در گروه دسترسی لازم داشته باشد. " + str(exc)[:120])
+        return
+
+    if data == "direct:menu:locks":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(GroupSettings).where(GroupSettings.user_id == owner_id).order_by(GroupSettings.chat_id.desc()).limit(20))
+            groups = list(result.scalars().all())
+        rows = [[button(str(item.chat_id), "locks:open:" + str(item.chat_id))] for item in groups]
+        rows.append([button("بازگشت", "back:security")])
+        await query.edit_message_text("گروه موردنظر برای مدیریت قفل‌ها را انتخاب کن:" if groups else "گروهی برای تنظیم قفل ثبت نشده است.", reply_markup=_inline(rows))
+        return
+
+    if data.startswith("direct:locks:open:"):
+        chat_id = int(data.rsplit(":", 1)[1])
+        lock_names = {"link":"لینک","username":"یوزرنیم","photo":"عکس","reply":"ریپلای","sticker":"استیکر","gif":"گیف","forward":"فوروارد","pv":"پیام خصوصی"}
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(LockSettings).where(LockSettings.user_id == owner_id, LockSettings.chat_id == chat_id))
+            lock = result.scalar_one_or_none()
+        rows = []
+        for key, label in lock_names.items():
+            state = bool(getattr(lock, "lock_" + key, False)) if lock else False
+            rows.append([button(label + (": روشن" if state else ": خاموش"), f"lock:{chat_id}:{key}:{'off' if state else 'on'}")])
+        rows.append([button("بازگشت", "menu:locks")])
+        await query.edit_message_text(f"قفل‌های گروه {chat_id}", reply_markup=_inline(rows))
+        return
+
+    if data.startswith("direct:lock:"):
+        _, _, chat_text, lock_type, value = data.split(":")
+        await _set_lock(owner_id, int(chat_text), lock_type, value == "on")
+        await _direct_panel_callback(query, context, "direct:locks:open:" + chat_text)
+        return
+
+    if data == "direct:menu:media":
+        target = int(context.user_data.get("media_target_chat") or owner_id)
+        rows = [[button("دانلود از لینک", "media:input:media_url")],
+                [button("دانلود از لینک پیام تلگرام", "media:input:media_message_link")],
+                [button("تبدیل پیام ویدیویی به ویدیو گرد", "media:input:media_video_note_link")],
+                [button("انتخاب مقصد خروجی", "media:targets")],
+                [button("بازگشت", "back:main")]]
+        await query.edit_message_text(f"رسانه؛ مقصد فعلی: {target}\nبرای لینک پیام خصوصی، حساب سلف‌بات باید به آن گفتگو دسترسی داشته باشد.", reply_markup=_inline(rows))
+        return
+
+    if data == "direct:media:targets":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(GroupSettings).where(GroupSettings.user_id == owner_id).order_by(GroupSettings.chat_id.desc()).limit(20))
+            groups = list(result.scalars().all())
+        rows = [[button("گروه " + str(item.chat_id), "media:target:" + str(item.chat_id))] for item in groups]
+        rows.append([button("Saved Messages", "media:target:" + str(owner_id))])
+        rows.append([button("بازگشت", "menu:media")])
+        await query.edit_message_text("مقصد ارسال رسانه را انتخاب کن:", reply_markup=_inline(rows))
+        return
+
+    if data.startswith("direct:media:target:"):
+        context.user_data["media_target_chat"] = int(data.rsplit(":", 1)[1])
+        await _direct_panel_callback(query, context, "direct:menu:media")
+        return
+
+    if data.startswith("direct:media:input:"):
+        kind = data.rsplit(":", 1)[1]
+        target = int(context.user_data.get("media_target_chat") or owner_id)
+        prompts = {
+            "media_url": "لینک رسانه را بفرست.",
+            "media_message_link": "لینک پیام تلگرام دارای رسانه را بفرست.",
+            "media_video_note_link": "لینک پیام تلگرام دارای ویدیو را بفرست؛ ویدیو باید حداکثر ۶۰ ثانیه باشد.",
+        }
+        await _ask_panel_input(query, context, kind, prompts[kind], chat_id=target)
+        return
+
+    if data == "direct:menu:ai":
+        rows = [[button("پرسش از مدل فعال", "ai:prompt")],
+                [button("وضعیت اتصال", "ai:status"), button("خاموش‌کردن", "ai:disable")],
+                [button("بازگشت", "back:main")]]
+        await query.edit_message_text("هوش مصنوعی اختیاری است؛ هزینه و سیاست هر سرویس‌دهنده جداگانه است.", reply_markup=_inline(rows))
+        return
+
+    if data.startswith("direct:ai:prompt"):
+        await _ask_panel_input(query, context, "ai_prompt", "درخواستت را بفرست؛ متن به سرویس‌دهندهٔ انتخابی ارسال می‌شود.", chat_id=owner_id)
+        return
+
+    if data.startswith("direct:ai:specialist:"):
+        role = data.rsplit(":", 1)[1]
+        await _ask_panel_input(query, context, "ai_specialist", "درخواستت را برای این متخصص بفرست.", chat_id=owner_id, role=role)
+        return
+
+    if data.startswith("direct:input:"):
+        kind = data.rsplit(":", 1)[1]
+        prompts = {
+            "secretary_text": "متن جدید منشی را بفرست.",
+            "secretary_delay": "تأخیر منشی را به ثانیه (۰ تا ۳۰۰) بفرست.",
+            "auto_reply": "پاسخ را به شکل «کلمه = متن پاسخ» بفرست.",
+            "react_emoji": "ایموجی واکنش را بفرست.",
+        }
+        await _ask_panel_input(query, context, kind, prompts[kind], chat_id=owner_id)
+        return
+
+    if data.startswith("direct:set:"):
+        _, _, name, value = data.split(":")
+        enabled = value == "on"
+        if name in {"secretary", "seen"}:
+            await _set_user_flag(owner_id, {"secretary":"secretary_enabled","seen":"auto_seen_enabled"}[name], enabled)
+        elif name in {"autoreply", "react"}:
+            await _set_automation_flag(owner_id, {"autoreply":"auto_reply_enabled","react":"auto_react_enabled"}[name], enabled)
+        elif name == "guard":
+            await _set_guard(owner_id, enabled)
+        if name == "autoreply": target = "direct:menu:autoreply"
+        elif name == "react": target = "direct:menu:react"
+        elif name == "secretary": target = "direct:menu:secretary"
+        elif name == "seen": target = "direct:menu:seen"
+        else: target = "direct:menu:guard"
+        await _direct_panel_callback(query, context, target)
+        return
+
+    if data.startswith("direct:action:"):
+        action = data.rsplit(":", 1)[1]
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(ActionStatus).where(ActionStatus.user_id == owner_id))
+            status = result.scalar_one_or_none()
+            if status is None:
+                status = ActionStatus(user_id=owner_id)
+                session.add(status)
+            status.action_type = action
+            status.enabled = action != "none"
+            await session.commit()
+        await query.edit_message_text("اکشن ذخیره شد: " + action + ("؛ روی پیام ورودی بعدی اجرا می‌شود." if action != "none" else "؛ خاموش شد."))
+        return
+
+    if data.startswith("direct:format:"):
+        fmt = data.rsplit(":", 1)[1]
+        if fmt not in {"bold","italic","underline","strike","code","spoiler","normal"}:
+            await query.edit_message_text("قالب نامعتبر است.")
+            return
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == owner_id))
+            setting = result.scalar_one_or_none()
+            if setting is None:
+                setting = UserSettings(user_id=owner_id)
+                session.add(setting)
+            setting.text_format = fmt
+            await session.commit()
+        await query.edit_message_text("قالب پیام‌های متنی خروجی ذخیره شد: " + fmt)
+        return
+
+    if data.startswith("direct:autoreply:delete:"):
+        item_id = int(data.rsplit(":", 1)[1])
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReply).where(AutoReply.id == item_id, AutoReply.user_id == owner_id))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:autoreply")
+        return
+
+    if data == "direct:autoreply:clear":
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReply).where(AutoReply.user_id == owner_id))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:autoreply")
+        return
+
+    if data.startswith("direct:react:delete:"):
+        item_id = int(data.rsplit(":", 1)[1])
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReact).where(AutoReact.id == item_id, AutoReact.user_id == owner_id))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:react")
+        return
+
+    if data == "direct:react:clear":
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReact).where(AutoReact.user_id == owner_id))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:react")
+        return
+
+    if data.startswith("direct:ai:status"):
+        status = await AIService().status(owner_id)
+        await query.edit_message_text(
+            f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\nمدل فعال: {status['active_provider'] or 'تنظیم نشده'}\nمدل‌های متصل: {', '.join(status['configured']) or 'هیچ‌کدام'}",
+            reply_markup=_inline([[button("پرسش", "ai:prompt"), button("بازگشت", "menu:ai")]]),
+        )
+        return
+
+    if data == "direct:ai:disable":
+        await AIService().set_enabled(owner_id, False)
+        await query.edit_message_text("هوش مصنوعی خاموش شد.")
+        return
+
+    if data == "direct:menu:specialists":
+        rows = [[button("برنامه‌نویسی", "ai:specialist:programming")],
+                [button("نویسندگی", "ai:specialist:writing")],
+                [button("ترجمه", "ai:specialist:translation")],
+                [button("آموزشی", "ai:specialist:study")],
+                [button("عمومی", "ai:specialist:general")],
+                [button("بازگشت", "menu:ai")]]
+        await query.edit_message_text("نقش متخصص را انتخاب کن:", reply_markup=_inline(rows))
+        return
+
+
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     data = query.data
     if not _is_owner(query.from_user.id):
         await query.edit_message_text("⛔️ دسترسی ندارید.")
+        return
+    if data.startswith("direct:"):
+        await _direct_panel_callback(query, context, data)
+        return
+    direct_routes = {
+        "msg_secretary": "direct:menu:secretary",
+        "msg_autoreply": "direct:menu:autoreply",
+        "msg_autoseen": "direct:menu:seen",
+        "msg_autoreact": "direct:menu:react",
+        "msg_action": "direct:menu:action",
+        "msg_textformat": "direct:menu:format",
+        "sec_guard": "direct:menu:guard",
+        "sec_locks": "direct:menu:locks",
+        "menu_group": "direct:menu:groups",
+        "menu_media": "direct:menu:media",
+        "menu_ai": "direct:menu:ai",
+        "menu_specialist": "direct:menu:specialists",
+    }
+    if data in direct_routes:
+        await _direct_panel_callback(query, context, direct_routes[data])
+        return
+    aliases = {
+        "menu:ai": "direct:menu:ai",
+        "menu:groups": "direct:menu:groups",
+        "menu:media": "direct:menu:media",
+        "menu:locks": "direct:menu:locks",
+        "back:messaging": "menu_messaging",
+        "back:security": "menu_security",
+        "back:main": "back_main",
+        "ai:prompt": "direct:ai:prompt",
+        "ai:status": "direct:ai:status",
+        "ai:disable": "direct:ai:disable",
+        "media:targets": "direct:media:targets",
+    }
+    if data in aliases:
+        target = aliases[data]
+        if target.startswith("direct:"):
+            await _direct_panel_callback(query, context, target)
+        else:
+            await query.edit_message_text("از منوی اصلی یک بخش را انتخاب کن.", reply_markup=main_menu())
+        return
+    if data.startswith("ai:specialist:"):
+        await _direct_panel_callback(query, context, "direct:ai:specialist:" + data.rsplit(":", 1)[1])
+        return
+    if data.startswith("media:input:"):
+        await _direct_panel_callback(query, context, "direct:media:input:" + data.rsplit(":", 1)[1])
+        return
+    if data.startswith("media:target:"):
+        await _direct_panel_callback(query, context, "direct:media:target:" + data.rsplit(":", 1)[1])
+        return
+    if data.startswith("group:") or data.startswith("locks:open:"):
+        if data.startswith("group:open:"):
+            await _direct_panel_callback(query, context, "direct:group:open:" + data.rsplit(":", 1)[1])
+            return
+        if data.startswith("group:toggle:"):
+            parts = data.split(":")
+            await _direct_panel_callback(query, context, f"direct:group:toggle:{parts[2]}:{parts[3]}:{parts[4]}")
+            return
+        if data.startswith("group:word:"):
+            await _direct_panel_callback(query, context, "direct:group:word:" + data.rsplit(":", 1)[1])
+            return
+        if data.startswith("group:channel:"):
+            await _direct_panel_callback(query, context, "direct:group:channel:" + data.rsplit(":", 1)[1])
+            return
+        if data.startswith("group:admins:"):
+            await _direct_panel_callback(query, context, "direct:group:admins:" + data.rsplit(":", 1)[1])
+            return
+        if data.startswith("locks:open:"):
+            await _direct_panel_callback(query, context, "direct:locks:open:" + data.rsplit(":", 1)[1])
+            return
+    if data.startswith("lock:"):
+        parts = data.split(":")
+        await _direct_panel_callback(query, context, f"direct:lock:{parts[1]}:{parts[2]}:{parts[3]}")
+        return
+    if data.startswith("action:"):
+        await _direct_panel_callback(query, context, "direct:action:" + data.rsplit(":", 1)[1])
+        return
+    if data.startswith("format:"):
+        await _direct_panel_callback(query, context, "direct:format:" + data.rsplit(":", 1)[1])
+        return
+    if data.startswith("input:"):
+        await _direct_panel_callback(query, context, "direct:input:" + data.rsplit(":", 1)[1])
+        return
+    if data.startswith("set:"):
+        await _direct_panel_callback(query, context, "direct:" + data)
+        return
+    if data.startswith("autoreply:"):
+        await _direct_panel_callback(query, context, "direct:" + data)
+        return
+    if data.startswith("react:"):
+        await _direct_panel_callback(query, context, "direct:" + data)
         return
 
     if data == "back_main":
