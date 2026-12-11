@@ -62,8 +62,9 @@ async function handlePrivate(m,env){
  const chat=m.chat.id,txt=(m.text||"").trim(),isOwner=String(m.from.id)===String(env.OWNER_ID);
  if(!isOwner){if(m.chat.type==="private")await send(env,chat,"این ربات در حال حاضر خصوصی و مخصوص مدیر تنظیم شده است.");return;}
  if(/^\/start\b|^\/panel\b|^پنل$/i.test(txt)){await panel(env,chat);return;}
- if(/^\/help\b/i.test(txt)){await send(env,chat,"دستورات: /start /panel /help /id\nبرای باز کردن پنل، «پنل» را بفرست.");return;}
+ if(/^\/help\b/i.test(txt)){await send(env,chat,"دستورات: /start /panel /help /id /ping /calc /ai /rule /rules /ruledelete /ruleclear\nبرای باز کردن پنل، «پنل» را بفرست.");return;}
  if(/^\/id\b/i.test(txt)){await send(env,chat,"شناسه گفتگو: "+chat+"\nشناسه کاربر: "+m.from.id);return;}
+ if(/^\/ping\b/i.test(txt)){const started=Date.now();try{await tg(env,"getMe",{});await send(env,chat,"زمان پاسخ Telegram API: "+(Date.now()-started)+" ms");}catch{await send(env,chat,"ارتباط با Telegram API برقرار نشد.");}return;}
  const pendingTool=await setting(env,chat,"tool_mode","");
  if(pendingTool&&txt&&!txt.startsWith("/")){await setSetting(env,chat,"tool_mode","");await runToolInput(env,chat,pendingTool,txt);return;}
  if(txt.startsWith("/ai ")){const row=await env.DB.prepare("SELECT value FROM selfix_settings WHERE chat_id=? AND key='ai_provider'").bind(String(chat)).first();const provider=row?.value||"gemini";try{await send(env,chat,await aiReply(env,provider,txt.slice(4)));}catch{await send(env,chat,"ارتباط با سرویس هوش مصنوعی ناموفق بود. تنظیمات کلید و سهمیه را بررسی کن.");}return;}
@@ -71,13 +72,15 @@ async function handlePrivate(m,env){
  if(auto==="1"&&txt&&!txt.startsWith("/")){const rule=await env.DB.prepare("SELECT reply FROM selfix_keyword_rules WHERE chat_id=? AND keyword=? LIMIT 1").bind(String(chat),txt.toLowerCase()).first();if(rule){await send(env,chat,rule.reply);return;}}
  if(txt.startsWith("/rule ")){const parts=txt.slice(6).split("=",2);if(parts.length===2&&parts[0].trim()&&parts[1].trim()){await env.DB.prepare("INSERT INTO selfix_keyword_rules(chat_id,keyword,reply,created_at) VALUES(?,?,?,?) ON CONFLICT(chat_id,keyword) DO UPDATE SET reply=excluded.reply").bind(String(chat),parts[0].trim().toLowerCase(),parts[1].trim().slice(0,1500),new Date().toISOString()).run();await send(env,chat,"قانون پاسخ‌گویی ذخیره شد.");}else await send(env,chat,"قالب: /rule کلمه = پاسخ");return;}
  if(/^\/rules\b/.test(txt)){const rows=await env.DB.prepare("SELECT keyword FROM selfix_keyword_rules WHERE chat_id=? ORDER BY keyword LIMIT 50").bind(String(chat)).all();await send(env,chat,"قوانین ثبت‌شده:\n"+(rows.results||[]).map(x=>"• "+x.keyword).join("\n"));return;}
+ if(/^\/ruledelete\s+/i.test(txt)){const word=txt.replace(/^\/ruledelete\s+/i,"").trim().toLowerCase();if(!word){await send(env,chat,"قالب: /ruledelete کلمه");return;}await env.DB.prepare("DELETE FROM selfix_keyword_rules WHERE chat_id=? AND keyword=?").bind(String(chat),word).run();await send(env,chat,"قانون حذف شد.");return;}
+ if(/^\/ruleclear\b/i.test(txt)){await env.DB.prepare("DELETE FROM selfix_keyword_rules WHERE chat_id=?").bind(String(chat)).run();await send(env,chat,"تمام قوانین پاسخ‌گویی پاک شدند.");return;}
  if(txt.startsWith("/calc ")){const expr=txt.slice(6);if(!/^[0-9+\-*/().%\s]+$/.test(expr)||expr.length>100){await send(env,chat,"عبارت ریاضی معتبر نیست.");return;}try{const result=calculateExpression(expr);await send(env,chat,"نتیجه: "+result);}catch{await send(env,chat,"محاسبه انجام نشد.");}return;}
 }
 async function isGroupAdmin(env,chat,user){try{const m=await tg(env,"getChatMember",{chat_id:chat,user_id:user});return m.status==="creator"||m.status==="administrator";}catch{return false;}}
 async function groupCommand(m,env,chat,txt){
  const cmd=txt.split(/\s+/)[0].split("@")[0].toLowerCase(),arg=txt.slice(txt.indexOf(" ")<0?txt.length:txt.indexOf(" ")+1).trim();
  const admin=await isGroupAdmin(env,chat,m.from?.id);
- const adminCommands=["/lock","/unlock","/mute","/unmute","/ban","/unban","/filter","/antispam","/welcome","/tagadmins","/id","/ping"];
+ const adminCommands=["/lock","/unlock","/mute","/unmute","/ban","/unban","/filter","/antispam","/welcome","/forcejoin","/setrules","/tagadmins","/report"];
  if(adminCommands.includes(cmd)&&!admin){await send(env,chat,"این فرمان فقط برای مدیران گروه است.");return true;}
  if(cmd==="/id"){const u=m.reply_to_message?.from||m.from;await send(env,chat,"نام: "+(u.first_name||"—")+"\nشناسه: "+u.id+"\nنام کاربری: "+(u.username?"@"+u.username:"ندارد"));return true;}
  if(cmd==="/ping"){const t=Date.now();try{await tg(env,"getMe",{});await send(env,chat,"زمان پاسخ API: "+(Date.now()-t)+" ms");}catch{await send(env,chat,"ارتباط با API برقرار نشد.");}return true;}
