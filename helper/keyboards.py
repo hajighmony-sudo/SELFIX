@@ -33,10 +33,10 @@ def profile_menu():
         [_btn("👤 پروفایل ▲", "menu_profile")],
         [
             _btn("🕰 ساعت", "profile_clock"),
-            _btn("اسم", "profile_name"),
+            _btn("✏️ تغییر اسم", "profile_name"),
         ],
         [
-            _btn("بیو", "profile_bio"),
+            _btn("📝 تغییر بیو", "profile_bio"),
             _btn("🎨 لوگو", "profile_photo"),
         ],
         [_btn("🕵 کپی پروفایل", "profile_copy")],
