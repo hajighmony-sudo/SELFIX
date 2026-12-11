@@ -17,6 +17,7 @@ class UserSettings(Base):
     clock_in_name = Column(Boolean, default=True)
     clock_in_bio = Column(Boolean, default=False)
     clock_format = Column(String(50), default="%H:%M")
+    timezone = Column(String(64), default="Asia/Tehran")
     original_first_name = Column(String(128), nullable=True)
     original_bio = Column(Text, nullable=True)
 
