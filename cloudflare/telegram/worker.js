@@ -135,7 +135,7 @@ async function callback(q,env){
  if(data==="vtr:about"){await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"SELFIX Bot • نسخه Cloudflare Worker\nپنل مدیریت و ابزارهای بات‌محور.",reply_markup:back("vtr")});return;}
 }
 export default {async fetch(request,env){
- const u=new URL(request.url);if(request.method==="GET"&&u.pathname==="/health")return json({service:"SELFIX Telegram Worker",status:"ok"});
+ const u=new URL(request.url);if(request.method==="GET"&&u.pathname==="/health"){try{await env.DB.prepare("SELECT 1 AS ok").first();return json({service:"SELFIX Telegram Worker",status:"ok",database:"ok"});}catch{return json({service:"SELFIX Telegram Worker",status:"degraded",database:"unavailable"},503);}}
  if(request.method!=="POST"||u.pathname!=="/telegram/webhook")return json({error:"not_found"},404);
  if(!sameSecret(request.headers.get("X-Telegram-Bot-Api-Secret-Token")||"",env.TELEGRAM_WEBHOOK_SECRET))return json({error:"unauthorized"},401);
  if(!env.BOT_TOKEN||!env.OWNER_ID||!env.DB)return json({error:"worker_not_configured"},503);
