@@ -658,7 +658,7 @@ class SelfBot:
         async def jalali_date_cmd(event):
             await self.utility.jalali_date(event)
 
-        @c.on(self.cmd(r"^(?:\.?زمان|\.?time)\s+([A-Za-z_]+/[A-Za-z_+-]+)$"))
+        @c.on(self.cmd(r"^(?:\.?زمان|\.?time)\s+([A-Za-z0-9_+./-]+)$"))
         async def world_time_cmd(event):
             await self.utility.world_time(event, event.pattern_match.group(1))
 
@@ -670,7 +670,7 @@ class SelfBot:
         async def memory_cmd(event):
             await self.utility.memory_usage(event)
 
-        @c.on(self.cmd(r"^(?:\.?تایمر|\.?newtimer)\s+(.+?)\s+(\d+(?:s|m|h|d))$"))
+        @c.on(self.cmd(r"^(?:\.?تایمر|\.?newtimer)\s+(.+?)\s+((?:\d+[smhd])+)$"))
         async def create_timer_cmd(event):
             me = await c.get_me()
             name = event.pattern_match.group(1).strip()
