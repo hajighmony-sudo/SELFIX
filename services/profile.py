@@ -108,6 +108,7 @@ class ProfileService:
             "in_name": bool(obj.clock_in_name),
             "in_bio": bool(obj.clock_in_bio),
             "format": obj.clock_format or "time",
+            "timezone": getattr(obj, "timezone", None) or settings.TIMEZONE,
         }
 
     async def enable_clock(self, user_id: int, in_name: bool = True, in_bio: bool = False):
@@ -226,9 +227,10 @@ class ProfileService:
             base_name = obj.original_first_name or ""
             base_bio = obj.original_bio or ""
             format_name = obj.clock_format or "time"
+            timezone_name = getattr(obj, "timezone", None) or settings.TIMEZONE
 
         try:
-            tz = pytz.timezone(settings.TIMEZONE)
+            tz = pytz.timezone(timezone_name)
         except Exception:
             logger.warning("Invalid TIMEZONE setting; using UTC")
             tz = pytz.UTC
