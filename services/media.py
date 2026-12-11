@@ -125,6 +125,8 @@ class MediaService:
             path = await self.client.download_media(reply, file=self.download_dir)
             if not path:
                 raise RuntimeError("دریافت فایل ناموفق بود")
+            if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
+                raise ValueError("حجم رسانه از سقف ۱۰۰ مگابایت بیشتر است")
 
             await self.client.send_file(
                 event.chat_id,
@@ -167,6 +169,8 @@ class MediaService:
             path = await self.client.download_media(reply, file=self.download_dir)
             if not path:
                 raise RuntimeError("دریافت ویدیو ناموفق بود")
+            if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
+                raise ValueError("حجم ویدیو از سقف ۱۰۰ مگابایت بیشتر است")
 
             await self.client.send_file(
                 event.chat_id,
