@@ -2018,6 +2018,22 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if data.startswith("group:admins:"):
             await _direct_panel_callback(query, context, "direct:group:admins:" + data.rsplit(":", 1)[1])
             return
+        if data.startswith("group:limits:"):
+            await _direct_panel_callback(query, context, "direct:group:limits:" + data.rsplit(":", 1)[1])
+            return
+        if data.startswith("group:wordclear:"):
+            await _direct_panel_callback(query, context, "direct:group:wordclear:" + data.rsplit(":", 1)[1])
+            return
+        if data.startswith("group:worddel:"):
+            parts = data.split(":")
+            if len(parts) == 4:
+                await _direct_panel_callback(
+                    query, context,
+                    f"direct:group:worddel:{parts[2]}:{parts[3]}",
+                )
+            else:
+                await query.edit_message_text("شناسه واژه نامعتبر است.")
+            return
         if data.startswith("locks:open:"):
             await _direct_panel_callback(query, context, "direct:locks:open:" + data.rsplit(":", 1)[1])
             return
