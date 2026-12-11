@@ -23,24 +23,24 @@ logger = logging.getLogger(__name__)
 PROVIDERS = {
     "gemini": {
         "label": "Gemini",
-        "model": "gemini-2.0-flash",
+        "model": "gemini-3.8-flash",
         "kind": "gemini",
     },
     "chatgpt": {
         "label": "ChatGPT",
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "kind": "openai",
         "url": "https://api.openai.com/v1/chat/completions",
     },
     "deepseek": {
         "label": "DeepSeek",
-        "model": "deepseek-chat",
+        "model": "deepseek-flash",
         "kind": "openai",
         "url": "https://api.deepseek.com/chat/completions",
     },
     "grok": {
         "label": "Grok",
-        "model": "grok-3-mini",
+        "model": "grok-4.7",
         "kind": "openai",
         "url": "https://api.x.ai/v1/chat/completions",
     },
