@@ -144,6 +144,7 @@ def clock_menu():
     return _menu([
         [_btn("⏰ ساعت در نام", "clock_on_name"), _btn("⏰ ساعت در بیو", "clock_on_bio")],
         [_btn("⏰ ساعت در نام و بیو", "clock_on_both")],
+        [_btn("🌍 تنظیم منطقه زمانی", "clock_timezone")],
         [_btn("⏹ خاموش‌کردن ساعت", "clock_off")],
         [_btn("🔙 بازگشت", "menu_profile")],
     ])
