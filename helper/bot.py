@@ -1892,7 +1892,28 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "menu_profile":
         await query.edit_message_text("👤 **پروفایل**", reply_markup=profile_menu(), parse_mode="Markdown")
     elif data == "profile_clock":
-        await query.edit_message_text("⏰ **ساعت زنده**", reply_markup=clock_menu(), parse_mode="Markdown")
+        s = await _user_settings(query.from_user.id)
+        timezone_name = getattr(s, "timezone", None) if s else None
+        timezone_name = timezone_name or settings.TIMEZONE
+        await query.edit_message_text(
+            "⏰ **ساعت زنده**\nمنطقه زمانی فعلی: " + timezone_name +
+            "\nتلگرام منطقه زمانی دستگاه را در اختیار ربات نمی‌گذارد؛ آن را از گزینه زیر انتخاب کن.",
+            reply_markup=clock_menu(), parse_mode="Markdown"
+        )
+    elif data.startswith("clock_format_"):
+        fmt = data.removeprefix("clock_format_")
+        if fmt not in {"time", "seconds", "date", "jalali", "jalali_seconds"}:
+            await query.answer("فرمت ساعت نامعتبر است.", show_alert=True)
+            return
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == query.from_user.id))
+            setting = result.scalar_one_or_none()
+            if setting is None:
+                setting = UserSettings(user_id=query.from_user.id)
+                session.add(setting)
+            setting.clock_format = fmt
+            await session.commit()
+        await query.edit_message_text("فرمت ساعت ذخیره شد: " + fmt, reply_markup=clock_menu())
     elif data == "clock_timezone":
         await _ask_panel_input(
             query, context, "profile_timezone",
