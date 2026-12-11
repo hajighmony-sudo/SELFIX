@@ -21,7 +21,7 @@ def main_menu():
         [_btn("🤖 هوش مصنوعی", "menu_ai"), _btn("🧠 متخصص‌ها", "menu_specialist")],
         [_btn("🩺 وضعیت کامل سیستم", "system_status")],
         [_btn("☁️ وضعیت Cloudflare", "cloudflare_status")],
-        [_btn("🔌 وضعیت و اتصال سلف", "self_status"), _btn("📱 دستگاه‌های فعال", "self_devices")],
+        [_btn("🔌 وضعیت و اتصال سلف", "self_status")],
         [_btn("🔗 اتصال حساب با QR", "self_connect_qr")],
         [_btn("📚 راهنما و وضعیت قابلیت‌ها", "panel_help")],
     ])
