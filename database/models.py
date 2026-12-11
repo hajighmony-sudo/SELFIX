@@ -188,3 +188,13 @@ class AutomationSettings(Base):
     auto_react_enabled = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class LoginAlertSettings(Base):
+    """Owner-controlled notifications for newly authorized Telegram sessions."""
+    __tablename__ = "login_alert_settings"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, unique=True, index=True, nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())

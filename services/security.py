@@ -8,7 +8,7 @@ from telethon import TelegramClient, events, functions, types
 from telethon.tl.functions.contacts import BlockRequest, UnblockRequest
 from sqlalchemy import select, delete
 from database.db import AsyncSessionLocal
-from database.models import ChatGuard, LockSettings, SilenceList, SpyList, ContactLabel
+from database.models import ChatGuard, LockSettings, SilenceList, SpyList, ContactLabel, LoginAlertSettings
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +17,28 @@ class SecurityService:
     def __init__(self, client: TelegramClient):
         self.client = client
         self._message_cache = {}  # for deleted message recovery
+
+    async def set_login_alerts(self, user_id: int, enabled: bool):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(LoginAlertSettings).where(LoginAlertSettings.user_id == user_id)
+            )
+            setting = result.scalar_one_or_none()
+            if setting is None:
+                setting = LoginAlertSettings(user_id=user_id, enabled=enabled)
+                session.add(setting)
+            else:
+                setting.enabled = enabled
+            await session.commit()
+        return True
+
+    async def login_alerts_enabled(self, user_id: int) -> bool:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(LoginAlertSettings).where(LoginAlertSettings.user_id == user_id)
+            )
+            setting = result.scalar_one_or_none()
+            return True if setting is None else bool(setting.enabled)
 
     # ---------- Chat Guard ----------
     async def set_guard(self, user_id: int, enabled: bool):

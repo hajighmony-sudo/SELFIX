@@ -223,7 +223,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=back_to("menu_security"),
         )
     elif data == "sec_antilogin":
-        await query.edit_message_text("🔐 هشدار ورود جدید به Saved Messages ارسال می‌شود. این قابلیت ورود را مسدود نمی‌کند. نشست‌ها را از Telegram > Settings > Devices مدیریت کن.", reply_markup=back_to("menu_security"))
+        await query.edit_message_text(
+            "🔐 هشدار ورود جدید به Saved Messages ارسال می‌شود.\\n"
+            "روشن: .هشدار ورود روشن\\nخاموش: .هشدار ورود خاموش\\n"
+            "این قابلیت ورود را مسدود نمی‌کند؛ نشست‌ها را از Telegram > Settings > Devices مدیریت کن.",
+            reply_markup=back_to("menu_security"),
+        )
 
     elif data == "menu_group":
         await query.edit_message_text("👥 **گروه**", reply_markup=group_menu(), parse_mode="Markdown")

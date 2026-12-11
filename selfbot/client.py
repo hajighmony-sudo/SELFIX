@@ -413,6 +413,14 @@ class SelfBot:
             except ValueError as exc:
                 await event.edit(f"❌ {exc}")
 
+        @c.on(self.cmd(r"^(?:\\.?هشدار ورود|\\.?loginalert)\\s+(روشن|خاموش|on|off)$"))
+        async def login_alert_cmd(event):
+            me = await c.get_me()
+            value = event.pattern_match.group(1)
+            enabled = value in ("روشن", "on")
+            await self.security.set_login_alerts(me.id, enabled)
+            await event.edit("🔐 هشدار ورود جدید " + ("روشن شد" if enabled else "خاموش شد"))
+
         # ---- گروه ----
         @c.on(self.cmd(r"^(?:\.?تگ ادمین(?:‌?ها)?|\.?tagadmins)$"))
         async def tagadmins_cmd(event):

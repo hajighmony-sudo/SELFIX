@@ -54,7 +54,7 @@
 | `.بلاک` / `.آنبلاک` | `.block` / `.unblock` |
 | `.سکوت` / `.حذف سکوت` | `.silence` / `.unsilence` |
 | `.لیست سکوت` / `.پاکسازی سکوت` | `.silencelist` / `.silenceclear` |
-| `.فضول‌ها` | `.spy` |
+| `.هشدار ورود روشن/خاموش` | `.loginalert on/off` |
 
 ---
 
