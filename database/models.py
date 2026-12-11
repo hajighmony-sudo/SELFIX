@@ -264,6 +264,17 @@ class SelfbotTask(Base):
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
 
+
+class AuthorizedSelfbotUser(Base):
+    """Owner-granted access to one isolated personal Telegram self account."""
+    __tablename__ = "authorized_selfbot_users"
+
+    user_id = Column(BigInteger, primary_key=True, index=True, nullable=False)
+    granted_by = Column(BigInteger, nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=func.now())
+
+
 class RuntimeControl(Base):
     """Singleton switch shared by the helper bot and selfbot processes."""
 
