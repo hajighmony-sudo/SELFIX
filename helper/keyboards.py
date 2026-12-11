@@ -1,166 +1,252 @@
 """
-کیبوردهای شیشه‌ای حرفه‌ای به سبک VTR / Self1sazbot
+کیبوردهای شیشه‌ای به سبک دقیق VTR / Self1sazbot
+بخش باز = سبز با ▲ | بخش بسته = آبی با ▼
+(رنگ دکمه توسط کلاینت تلگرام تعیین می‌شود — چیدن با ایموجی و چیدمان متن)
 """
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 
+def _btn(text: str, data: str):
+    return InlineKeyboardButton(text, callback_data=data)
+
+
 def main_menu():
+    """منوی اصلی — همه بخش‌ها بسته (آبی با ▼)"""
     return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton("👤 پروفایل", callback_data="menu_profile"),
-            InlineKeyboardButton("💬 پیام‌رسانی", callback_data="menu_messaging"),
-        ],
-        [
-            InlineKeyboardButton("🛡 امنیت", callback_data="menu_security"),
-            InlineKeyboardButton("👥 گروه و کانال", callback_data="menu_group"),
-        ],
-        [
-            InlineKeyboardButton("📥 رسانه", callback_data="menu_media"),
-            InlineKeyboardButton("🧰 جعبه ابزار", callback_data="menu_tools"),
-        ],
-        [
-            InlineKeyboardButton("💎 اختصاصی VTR", callback_data="menu_vtr"),
-            InlineKeyboardButton("🔌 وضعیت سلف", callback_data="self_status"),
-        ],
-        [InlineKeyboardButton("⚙️ تنظیمات", callback_data="menu_settings")],
+        [_btn("👤 پروفایل ▼", "menu_profile")],
+        [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
+        [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
+        [_btn("👥 گروه و کانال ▼", "menu_group")],
+        [_btn("📥 رسانه و دانلود ▼", "menu_media")],
+        [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
     ])
 
 
 def profile_menu():
+    """بخش پروفایل باز (سبز ▲) + زیردکمه‌ها"""
     return InlineKeyboardMarkup([
+        [_btn("👤 پروفایل ▲", "menu_profile")],
         [
-            InlineKeyboardButton("⏰ ساعت زنده", callback_data="profile_clock"),
-            InlineKeyboardButton("✏️ تغییر اسم", callback_data="profile_name"),
+            _btn("🕰 ساعت", "profile_clock"),
+            _btn("اسم", "profile_name"),
         ],
         [
-            InlineKeyboardButton("📝 تغییر بیو", callback_data="profile_bio"),
-            InlineKeyboardButton("🖼 تغییر لوگو", callback_data="profile_photo"),
+            _btn("بیو", "profile_bio"),
+            _btn("🎨 لوگو", "profile_photo"),
         ],
-        [InlineKeyboardButton("🕵 کپی پروفایل", callback_data="profile_copy")],
-        [InlineKeyboardButton("🔙 بازگشت به منو", callback_data="back_main")],
-    ])
-
-
-def clock_menu():
-    return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton("✅ اسم", callback_data="clock_on_name"),
-            InlineKeyboardButton("✅ بیو", callback_data="clock_on_bio"),
-        ],
-        [InlineKeyboardButton("✅ اسم + بیو", callback_data="clock_on_both")],
-        [InlineKeyboardButton("⏹ خاموش کردن ساعت", callback_data="clock_off")],
-        [InlineKeyboardButton("🔙 بازگشت", callback_data="menu_profile")],
+        [_btn("🕵 کپی پروفایل", "profile_copy")],
+        [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
+        [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
+        [_btn("👥 گروه و کانال ▼", "menu_group")],
+        [_btn("📥 رسانه و دانلود ▼", "menu_media")],
+        [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
     ])
 
 
 def messaging_menu():
     return InlineKeyboardMarkup([
+        [_btn("👤 پروفایل ▼", "menu_profile")],
+        [_btn("💬 پیام‌رسانی ▲", "menu_messaging")],
         [
-            InlineKeyboardButton("🧾 منشی", callback_data="msg_secretary"),
-            InlineKeyboardButton("💬 پاسخ خودکار", callback_data="msg_autoreply"),
+            _btn("💬 پاسخ خودکار", "msg_autoreply"),
+            _btn("🧾 منشی", "msg_secretary"),
         ],
         [
-            InlineKeyboardButton("👁 سین خودکار", callback_data="msg_autoseen"),
-            InlineKeyboardButton("😍 ریکت خودکار", callback_data="msg_autoreact"),
+            _btn("👁 سین خودکار", "msg_autoseen"),
+            _btn("😍 ریکت", "msg_autoreact"),
         ],
         [
-            InlineKeyboardButton("⚡ اکشن", callback_data="msg_action"),
-            InlineKeyboardButton("✍️ حالت متن", callback_data="msg_textformat"),
+            _btn("⚡ اکشن", "msg_action"),
+            _btn("✍️ حالت متن", "msg_textformat"),
         ],
-        [InlineKeyboardButton("🟢 همیشه آنلاین", callback_data="msg_online")],
-        [InlineKeyboardButton("🔙 بازگشت به منو", callback_data="back_main")],
+        [_btn("انیمیشن", "msg_anim")],
+        [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
+        [_btn("👥 گروه و کانال ▼", "menu_group")],
+        [_btn("📥 رسانه و دانلود ▼", "menu_media")],
+        [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
     ])
 
 
 def security_menu():
     return InlineKeyboardMarkup([
+        [_btn("👤 پروفایل ▼", "menu_profile")],
+        [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
+        [_btn("🛡 امنیت و محافظت ▲", "menu_security")],
         [
-            InlineKeyboardButton("🛡 نگهبان چت", callback_data="sec_guard"),
-            InlineKeyboardButton("🔒 قفل‌ها", callback_data="sec_locks"),
+            _btn("🛡 نگهبان چت", "sec_guard"),
+            _btn("ضد لاگین", "sec_antilogin"),
         ],
         [
-            InlineKeyboardButton("⛔ بلاک", callback_data="sec_block"),
-            InlineKeyboardButton("🔇 سکوت", callback_data="sec_silence"),
+            _btn("فضول‌ها", "sec_spy"),
+            _btn("🤝 دوست و دشمن", "sec_friend"),
         ],
-        [InlineKeyboardButton("👀 فضول‌ها", callback_data="sec_spy")],
-        [InlineKeyboardButton("🔙 بازگشت به منو", callback_data="back_main")],
+        [
+            _btn("🔒 قفل‌ها", "sec_locks"),
+            _btn("🚫 بلاک", "sec_block"),
+        ],
+        [_btn("🔇 سکوت", "sec_silence")],
+        [_btn("👥 گروه و کانال ▼", "menu_group")],
+        [_btn("📥 رسانه و دانلود ▼", "menu_media")],
+        [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
+
+
+def group_menu():
+    return InlineKeyboardMarkup([
+        [_btn("👤 پروفایل ▼", "menu_profile")],
+        [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
+        [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
+        [_btn("👥 گروه و کانال ▲", "menu_group")],
+        [
+            _btn("📢 تبچی", "grp_tabchi"),
+            _btn("📢 اسپم", "grp_spam"),
+        ],
+        [
+            _btn("📌 عضویت اجباری", "grp_forcejoin"),
+            _btn("🚫 فیلتر کلمات", "grp_filter"),
+        ],
+        [
+            _btn("🏷 تگ", "grp_tagadmins"),
+            _btn("🗑 حذف", "grp_del"),
+        ],
+        [_btn("💬 کامنت اول", "grp_firstcomment")],
+        [_btn("📥 رسانه و دانلود ▼", "menu_media")],
+        [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
+
+
+def media_menu():
+    return InlineKeyboardMarkup([
+        [_btn("👤 پروفایل ▼", "menu_profile")],
+        [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
+        [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
+        [_btn("👥 گروه و کانال ▼", "menu_group")],
+        [_btn("📥 رسانه و دانلود ▲", "menu_media")],
+        [
+            _btn("⬇️ دانلودر", "media_dl_url"),
+            _btn("🎤 ویس", "media_voice"),
+        ],
+        [
+            _btn("ویدیو گرد", "media_videonote"),
+            _btn("📷 اسکرین", "media_screen"),
+        ],
+        [_btn("📝 محتوا", "media_content")],
+        [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
+
+
+def tools_menu():
+    return InlineKeyboardMarkup([
+        [_btn("👤 پروفایل ▼", "menu_profile")],
+        [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
+        [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
+        [_btn("👥 گروه و کانال ▼", "menu_group")],
+        [_btn("📥 رسانه و دانلود ▼", "menu_media")],
+        [_btn("🧰 جعبه ابزار ▲", "menu_tools")],
+        [
+            _btn("🔍 سرچ", "tool_search"),
+            _btn("🌐 ترجمه", "tool_translate"),
+        ],
+        [
+            _btn("📶 پینگ", "tool_ping"),
+            _btn("📋 اطلاعات", "tool_info"),
+        ],
+        [
+            _btn("👤 حسابگر", "tool_calc"),
+            _btn("💵 ارز", "tool_currency"),
+        ],
+        [_btn("🎲 تقلب", "tool_cheat")],
+        [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
+
+
+def cheat_menu():
+    """تقلب بازی‌ها — سبک Self1sazbot / VTR"""
+    return InlineKeyboardMarkup([
+        [_btn("🎲 تقلب ▲", "tool_cheat")],
+        [_btn("🏀 .بسکتبال / .basket", "cheat_basket")],
+        [_btn("⚽ .فوتبال / .football", "cheat_football")],
+        [_btn("🎳 .بولینگ / .bowling", "cheat_bowling")],
+        [_btn("🎲 .تاس / .dice", "cheat_dice")],
+        [_btn("🎯 .دارت / .dart", "cheat_dart")],
+        [_btn("🔙 بازگشت", "menu_tools")],
+    ])
+
+
+def action_menu():
+    """اکشن‌ها — همه خاموش با (X) مثل اسکرین VTR"""
+    return InlineKeyboardMarkup([
+        [
+            _btn("(X) تایپ", "act_typing"),
+            _btn("(X) ویس", "act_voice"),
+        ],
+        [
+            _btn("(X) ویدیو گرد", "act_round"),
+            _btn("(X) عکس", "act_photo"),
+        ],
+        [
+            _btn("(X) ویدیو", "act_video"),
+            _btn("(X) سند", "act_doc"),
+        ],
+        [
+            _btn("(X) استیکر", "act_sticker"),
+            _btn("(X) بازی", "act_game"),
+        ],
+        [_btn("(X) همیشه آنلاین", "act_online")],
+        [_btn("🔙 بازگشت", "menu_messaging")],
     ])
 
 
 def locks_menu():
     return InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("🔗 لینک", callback_data="lock_link"),
-            InlineKeyboardButton("👤 یوزرنیم", callback_data="lock_username"),
+            _btn("(X off) : قفل لینک", "lock_link"),
+            _btn("(X off) : قفل یوزرنیم", "lock_username"),
         ],
         [
-            InlineKeyboardButton("🖼 عکس", callback_data="lock_photo"),
-            InlineKeyboardButton("↩️ ریپلای", callback_data="lock_reply"),
+            _btn("(X off) : قفل عکس", "lock_photo"),
+            _btn("(X off) : قفل ریپلای", "lock_reply"),
         ],
         [
-            InlineKeyboardButton("🖼 استیکر", callback_data="lock_sticker"),
-            InlineKeyboardButton("🎞 گیف", callback_data="lock_gif"),
+            _btn("(X off) : قفل استیکر", "lock_sticker"),
+            _btn("(X off) : قفل گیف", "lock_gif"),
         ],
         [
-            InlineKeyboardButton("➡️ فوروارد", callback_data="lock_forward"),
-            InlineKeyboardButton("📩 پیوی", callback_data="lock_pv"),
+            _btn("(X off) : قفل فوروارد", "lock_forward"),
+            _btn("(X off) : قفل پیوی", "lock_pv"),
         ],
-        [InlineKeyboardButton("🔙 بازگشت", callback_data="menu_security")],
+        [_btn("🔙 بازگشت", "menu_security")],
     ])
 
 
-def group_menu():
+def clock_menu():
     return InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("📢 ضد اسپم", callback_data="grp_antispam"),
-            InlineKeyboardButton("📌 عضویت اجباری", callback_data="grp_forcejoin"),
+            _btn("✅ اسم", "clock_on_name"),
+            _btn("✅ بیو", "clock_on_bio"),
         ],
-        [
-            InlineKeyboardButton("🚫 فیلتر کلمات", callback_data="grp_filter"),
-            InlineKeyboardButton("🏷 تگ ادمین‌ها", callback_data="grp_tagadmins"),
-        ],
-        [InlineKeyboardButton("🔙 بازگشت به منو", callback_data="back_main")],
-    ])
-
-
-def media_menu():
-    return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton("⬇️ دانلود لینک", callback_data="media_dl_url"),
-            InlineKeyboardButton("⬇️ دانلود ریپلای", callback_data="media_dl_reply"),
-        ],
-        [InlineKeyboardButton("🎥 ویدیو گرد", callback_data="media_videonote")],
-        [InlineKeyboardButton("🔙 بازگشت به منو", callback_data="back_main")],
-    ])
-
-
-def tools_menu():
-    return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton("🆔 اطلاعات", callback_data="tool_info"),
-            InlineKeyboardButton("📶 پینگ", callback_data="tool_ping"),
-        ],
-        [
-            InlineKeyboardButton("🧮 ماشین‌حساب", callback_data="tool_calc"),
-            InlineKeyboardButton("🌐 ترجمه", callback_data="tool_translate"),
-        ],
-        [InlineKeyboardButton("💵 ارز و طلا", callback_data="tool_currency")],
-        [
-            InlineKeyboardButton("🎲 تاس", callback_data="tool_dice"),
-            InlineKeyboardButton("🎯 دارت", callback_data="tool_dart"),
-        ],
-        [
-            InlineKeyboardButton("🏀 بسکتبال", callback_data="tool_basket"),
-            InlineKeyboardButton("⚽ فوتبال", callback_data="tool_football"),
-        ],
-        [InlineKeyboardButton("🎳 بولینگ", callback_data="tool_bowling")],
-        [InlineKeyboardButton("🔙 بازگشت به منو", callback_data="back_main")],
+        [_btn("✅ اسم + بیو", "clock_on_both")],
+        [_btn("⏹ خاموش کردن ساعت", "clock_off")],
+        [_btn("🔙 بازگشت", "menu_profile")],
     ])
 
 
 def back_main():
-    return InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت به منو اصلی", callback_data="back_main")]])
+    return InlineKeyboardMarkup([[_btn("🔙 بازگشت به منو اصلی", "back_main")]])
 
 
 def back_to(callback: str, text: str = "🔙 بازگشت"):
-    return InlineKeyboardMarkup([[InlineKeyboardButton(text, callback_data=callback)]])
+    return InlineKeyboardMarkup([[_btn(text, callback)]])
