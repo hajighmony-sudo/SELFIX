@@ -41,7 +41,7 @@ class ExtendedSelfBot(SelfBot):
             try: seconds=parse_duration(raw_duration.lower())
             except ValueError as exc: return await event.edit("❌ "+str(exc),parse_mode=None)
             if not 1<=seconds<=MAX_SELF_DESTRUCT_SECONDS:
-                return await event.edit("❌ مدت خودحذف باید بین ۱ ثانیه تا ۱ ساعت باشد.",parse_mode=None)
+                return await event.edit("❌ مدت خودحذف باید بین ۵ ثانیه تا ۱ ساعت باشد.",parse_mode=None)
             await event.edit(body,parse_mode=None)
             task=asyncio.create_task(self._delete_later(event,seconds))
             self._delete_tasks.add(task); task.add_done_callback(self._delete_tasks.discard)
