@@ -178,6 +178,7 @@ def tools_menu():
             _btn("👤 حسابگر", "tool_calc"),
             _btn("💵 ارز", "tool_currency"),
         ],
+        [_btn("🌦 آب‌وهوا", "tool_weather")],
         [_btn("🎮 بازی‌های تلگرام", "tool_cheat")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
