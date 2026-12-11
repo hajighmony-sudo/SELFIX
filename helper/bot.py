@@ -1,5 +1,5 @@
 """
-ربات هلپر - پنل شیشه‌ای VTR / Self1sazbot
+ربات هلپر - پنل شیشه‌ای SELFIX
 """
 import asyncio
 import io
@@ -262,7 +262,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await set_runtime_enabled(True)
     await update.message.reply_text(
-        f"سلام {user.first_name} 👋\n\n✅ ربات و سلف دوباره فعال شدند.\nبه **پنل سلف‌بات VTR** خوش اومدی.\nبرای لاگین سلف: /login",
+        f"سلام {user.first_name} 👋\n\n✅ ربات و سلف دوباره فعال شدند.\nبه **پنل سلف‌بات SELFIX** خوش اومدی.\nبرای لاگین سلف: /login",
         reply_markup=main_menu(),
         parse_mode="Markdown"
     )
@@ -270,7 +270,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
         return
-    await update.message.reply_text("🎛 **پنل اصلی سلف‌بات VTR**", reply_markup=main_menu(), parse_mode="Markdown")
+    await update.message.reply_text("🎛 **پنل اصلی سلف‌بات SELFIX**", reply_markup=main_menu(), parse_mode="Markdown")
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
