@@ -2032,6 +2032,85 @@ async def login_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 
+
+
+async def localized_helper_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """متن‌های فارسی معادل فرمان‌های مدیریتی هلپر؛ فرمان‌های / تلگرام انگلیسی می‌مانند."""
+    if not update.effective_user or not update.effective_message:
+        return
+    raw = (update.effective_message.text or "").strip()
+    if not raw:
+        return
+
+    # These handlers only need context.args; keep the original context untouched.
+    class ArgsContext:
+        def __init__(self, base, args):
+            self._base = base
+            self.args = args
+
+        def __getattr__(self, name):
+            return getattr(self._base, name)
+
+    match = re.fullmatch(r"(شروع|پنل|راهنما|ورود|لغو|دوستان|دشمنان)", raw)
+    if match:
+        dispatch = {
+            "شروع": start,
+            "پنل": panel_command,
+            "راهنما": help_command,
+            "ورود": login_start,
+            "لغو": login_cancel,
+            "دوستان": friends_command,
+            "دشمنان": enemies_command,
+        }
+        return await dispatch[match.group(1)](update, ArgsContext(context, []))
+
+    match = re.fullmatch(r"برچسب\s+(دوست|دشمن)\s+(-?\d+)(?:\s+(.+))?", raw)
+    if match:
+        label = "friend" if match.group(1) == "دوست" else "enemy"
+        args = [label, match.group(2)] + (match.group(3).split() if match.group(3) else [])
+        return await label_command(update, ArgsContext(context, args))
+
+    match = re.fullmatch(r"حذف برچسب\s+(-?\d+)", raw)
+    if match:
+        return await label_remove_command(update, ArgsContext(context, [match.group(1)]))
+
+    match = re.fullmatch(r"هشدار ورود\s+(روشن|خاموش|وضعیت)", raw)
+    if match:
+        action = {"روشن": "on", "خاموش": "off", "وضعیت": "status"}[match.group(1)]
+        return await login_alert_command(update, ArgsContext(context, [action]))
+
+    match = re.fullmatch(r"وضعیت گروه\s+(-?\d+)", raw)
+    if match:
+        return await group_status_command(update, ArgsContext(context, [match.group(1)]))
+
+    match = re.fullmatch(r"ضداسپم\s+(-?\d+)\s+(روشن|خاموش)(?:\s+(\d+)\s+(\d+))?", raw)
+    if match:
+        mode = "on" if match.group(2) == "روشن" else "off"
+        args = [match.group(1), mode]
+        if match.group(3):
+            args.extend([match.group(3), match.group(4)])
+        return await antispam_panel_command(update, ArgsContext(context, args))
+
+    match = re.fullmatch(r"فیلتر واژه\s+(-?\d+)\s+(روشن|خاموش)", raw)
+    if match:
+        mode = "on" if match.group(2) == "روشن" else "off"
+        return await wordfilter_panel_command(update, ArgsContext(context, [match.group(1), mode]))
+
+    match = re.fullmatch(r"عضویت اجباری\s+(-?\d+)\s+(روشن|خاموش)(?:\s+(@?[A-Za-z0-9_]{5,32}))?", raw)
+    if match:
+        mode = "on" if match.group(2) == "روشن" else "off"
+        args = [match.group(1), mode]
+        if match.group(3):
+            args.append(match.group(3))
+        return await forcejoin_panel_command(update, ArgsContext(context, args))
+
+    match = re.fullmatch(r"(?:مدیریت واژه|واژه فیلتر)\s+(-?\d+)\s+(فهرست|افزودن|حذف|پاکسازی)(?:\s+(.+))?", raw)
+    if match:
+        action = {"فهرست": "list", "افزودن": "add", "حذف": "delete", "پاکسازی": "clear"}[match.group(2)]
+        args = [match.group(1), action] + (match.group(3).split() if match.group(3) else [])
+        return await filterword_panel_command(update, ArgsContext(context, args))
+
+
 def main():
     application = Application.builder().token(settings.BOT_TOKEN).build()
     conv = ConversationHandler(
@@ -2061,6 +2140,12 @@ def main():
     application.add_handler(CommandHandler("wordfilter", wordfilter_panel_command))
     application.add_handler(CommandHandler("forcejoin", forcejoin_panel_command))
     application.add_handler(CommandHandler("filterword", filterword_panel_command))
+    application.add_handler(MessageHandler(
+        filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND & filters.Regex(
+            r"^(?:شروع|پنل|راهنما|ورود|لغو|دوستان|دشمنان|برچسب\\s+|حذف برچسب\\s+|هشدار ورود\\s+|وضعیت گروه\\s+|ضداسپم\\s+|فیلتر واژه\\s+|عضویت اجباری\\s+|مدیریت واژه\\s+|واژه فیلتر\\s+)"
+        ),
+        localized_helper_command,
+    ))
     application.add_handler(conv)
     application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_message))
     application.add_handler(CallbackQueryHandler(button_handler))
