@@ -914,7 +914,7 @@ class SelfBot:
                     unconfirmed = " | ⚠️ تأییدنشده" if getattr(auth, "unconfirmed", False) else ""
                     lines.extend([
                         "",
-                        f"{index}. **{device}**",
+                        f"{index}. {device}",
                         f"برنامه: {app if app else 'نامشخص'} ({official})",
                         f"سیستم: {platform_text if platform_text else 'نامشخص'}",
                         f"موقعیت تقریبی: {location}",
