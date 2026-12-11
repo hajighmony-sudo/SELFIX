@@ -154,3 +154,15 @@ class FilteredWord(Base):
     chat_id = Column(BigInteger, index=True, nullable=True)
     word = Column(String(100), nullable=False)
     created_at = Column(DateTime, default=func.now())
+
+
+class AutomationSettings(Base):
+    """Master switches for per-user automation features."""
+    __tablename__ = "automation_settings"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, unique=True, index=True, nullable=False)
+    auto_reply_enabled = Column(Boolean, default=True, nullable=False)
+    auto_react_enabled = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
