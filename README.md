@@ -95,3 +95,7 @@ python run_selfbot.py
 
 ### آب‌وهوا
 - مشاهده وضعیت فعلی شهرها: `.هوا Tehran` یا `.weather Paris`.
+
+
+## Cloudflare (اختیاری، پلن رایگان)
+SELFIX می‌تواند وضعیت اجرای هسته محلی را به یک Worker ابری Cloudflare گزارش کند. این سرویس فقط نسخه، وضعیت اجرا و زمان آخرین heartbeat را نگه می‌دارد و هیچ داده تلگرام یا سشن را ارسال نمی‌کند. راهنمای راه‌اندازی و تنظیم Secret در [cloudflare/README.md](cloudflare/README.md) قرار دارد. هسته Telethon همچنان باید روی دستگاه/میزبان Python اجرا شود.
