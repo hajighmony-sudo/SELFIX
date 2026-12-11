@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 
@@ -70,9 +70,21 @@ if _is_sqlite:
 AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
+def _migrate_existing_schema(sync_conn):
+    """Apply small additive migrations after create_all for existing SQLite installs."""
+    inspector = inspect(sync_conn)
+    if "user_settings" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("user_settings")}
+        if "timezone" not in columns:
+            sync_conn.execute(text(
+                "ALTER TABLE user_settings ADD COLUMN timezone VARCHAR(64) DEFAULT 'Asia/Tehran'"
+            ))
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_migrate_existing_schema)
 
 
 async def get_session() -> AsyncSession:
