@@ -1,0 +1,9 @@
+name = "selfix-telegram-bot"
+main = "worker.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "selfix-cloud-db"
+database_id = "311872aa-da09-4472-bfa3-97823aa021bb"
