@@ -162,17 +162,19 @@ class ToolsService:
             await event.reply(f"❌ خطای ترجمه: {e}")
 
     async def currency(self, event):
-        try:
-            text = (
-                "💵 **نرخ ارز و طلا**\n\n"
-                "• دلار به تومن: `~ 90,000` تومان\n"
-                "• طلای ۱۸ عیار: `~ 5,200,000` تومان\n"
-                "• انس جهانی: `~ 2,650` دلار\n\n"
-                "_(نرخ‌ها تقریبی هستند)_"
-            )
-            await event.reply(text, parse_mode="md")
-        except Exception as e:
-            await event.reply(f"❌ {e}")
+        """Never present hard-coded sample prices as live market data.
+
+        A live Iran-market provider has not been configured for this deployment.
+        Keep the command honest until a provider with a documented API is selected.
+        """
+        await event.reply(
+            "💵 **نرخ ارز و طلا**\\n\\n"
+            "اتصال منبع معتبر و زنده قیمت بازار ایران هنوز پیکربندی نشده است؛ "
+            "برای جلوگیری از نمایش قیمت ساختگی، فعلاً عددی گزارش نمی‌شود.\\n\\n"
+            "موارد در انتظار اتصال منبع: دلار به تومان، طلای ۱۸ عیار و انس جهانی.\\n"
+            "پس از تنظیم ارائه‌دهنده و آزمون پاسخ آن، این بخش نرخ و زمان آخرین به‌روزرسانی را نمایش می‌دهد.",
+            parse_mode="md",
+        )
 
 
     async def weather(self, event, city: str):
