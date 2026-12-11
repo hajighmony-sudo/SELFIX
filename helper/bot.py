@@ -19,7 +19,7 @@ from helper.keyboards import (
 )
 from sqlalchemy import select, delete
 from database.db import init_db, AsyncSessionLocal
-from database.models import (ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord, UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings, ChatGuard, LockSettings, SelfbotTask)
+from database.models import (ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord, UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings, ChatGuard, LockSettings, SelfbotTask, SilenceList)
 from services.groups import GroupsService
 from services.ai import AIService, PROVIDERS
 
@@ -130,7 +130,7 @@ async def _set_group_flag(user_id: int, chat_id: int, field: str, enabled: bool)
 
 
 async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, payload: dict):
-    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link"}:
+    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link", "user_block", "user_unblock"}:
         raise ValueError("نوع کار پشتیبانی نمی‌شود")
     async with AsyncSessionLocal() as session:
         task = SelfbotTask(
@@ -382,6 +382,35 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await session.commit()
                 await session.refresh(task)
             answer = f"درخواست رسانه با شناسه {task.id} به سلف‌بات فرستاده شد."
+        elif kind in {"block_user", "unblock_user"}:
+            target = value.strip()
+            if not re.fullmatch(r"(?:@?[A-Za-z0-9_]{5,32}|[0-9]{5,20})", target):
+                raise ValueError("شناسه عددی یا نام کاربری معتبر وارد کن")
+            task_type = "user_block" if kind == "block_user" else "user_unblock"
+            async with AsyncSessionLocal() as session:
+                task = SelfbotTask(owner_id=owner_id, chat_id=owner_id, task_type=task_type,
+                                   payload=json.dumps({"target": target}, ensure_ascii=False), status="pending")
+                session.add(task)
+                await session.commit()
+                await session.refresh(task)
+            answer = f"درخواست با شناسه {task.id} برای اجرای نشست شخصی ثبت شد."
+        elif kind in {"silence_add", "silence_remove"}:
+            if not value.isdigit() or not 5 <= len(value) <= 20:
+                raise ValueError("شناسه عددی تلگرام معتبر وارد کن")
+            target_id = int(value)
+            async with AsyncSessionLocal() as session:
+                if kind == "silence_add":
+                    existing = await session.execute(select(SilenceList).where(
+                        SilenceList.user_id == owner_id, SilenceList.target_id == target_id
+                    ))
+                    if existing.scalar_one_or_none() is None:
+                        session.add(SilenceList(user_id=owner_id, target_id=target_id))
+                else:
+                    await session.execute(delete(SilenceList).where(
+                        SilenceList.user_id == owner_id, SilenceList.target_id == target_id
+                    ))
+                await session.commit()
+            answer = "فهرست سکوت به‌روزرسانی شد."
         elif kind in {"ai_prompt", "ai_specialist"}:
             from services.ai import SPECIALISTS
             role = pending.get("role", "general")
