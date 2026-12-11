@@ -59,7 +59,7 @@ class GroupSettingsPersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await self.service.list_filtered_words(11, -100)), 1)
 
     async def test_force_join_channel_rejects_private_or_malformed_values(self):
-        for value in ("", "https://example.com/channel", "@bad-name", "https://t.me/short"):
+        for value in ("", "https://example.com/channel", "@bad-name", "https://t.me/abcd"):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     GroupsService.normalize_force_join_channel(value)
