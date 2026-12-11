@@ -1291,6 +1291,22 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "menu_tools": "direct:menu:tools",
         "menu_ai": "direct:menu:ai",
         "menu_specialist": "direct:menu:specialists",
+        # Legacy group shortcuts now open the real group selector and its
+        # persisted controls instead of returning command-only instructions.
+        "grp_spam": "direct:menu:groups",
+        "grp_forcejoin": "direct:menu:groups",
+        "grp_filter": "direct:menu:groups",
+        "grp_tagadmins": "direct:menu:groups",
+        "grp_status": "direct:menu:groups",
+        # Legacy lock shortcuts must open the real per-group lock controls.
+        "lock_link": "direct:menu:locks",
+        "lock_username": "direct:menu:locks",
+        "lock_photo": "direct:menu:locks",
+        "lock_reply": "direct:menu:locks",
+        "lock_sticker": "direct:menu:locks",
+        "lock_gif": "direct:menu:locks",
+        "lock_forward": "direct:menu:locks",
+        "lock_pv": "direct:menu:locks",
     }
     if data in direct_routes:
         await _direct_panel_callback(query, context, direct_routes[data])
