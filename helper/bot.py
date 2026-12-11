@@ -2,6 +2,7 @@
 ربات هلپر - پنل شیشه‌ای VTR / Self1sazbot
 """
 import asyncio
+import io
 import json
 import logging
 import re
@@ -1663,6 +1664,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "tool_weather": "direct:input:tool_weather",
         "tool_ping": "direct:tool:ping",
         "tool_info": "direct:tool:info",
+        "tool_cheat": "direct:tool:cheat",
         "tool_currency": "direct:tool:currency",
         "tool_extensions": "direct:menu:extensions",
         "menu_group": "direct:menu:groups",
@@ -1716,6 +1718,32 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await _direct_panel_callback(query, context, target)
         else:
             await query.edit_message_text("از منوی اصلی یک بخش را انتخاب کن.", reply_markup=main_menu())
+        return
+    if data == "self_devices":
+        task_id = await _enqueue_selfbot_task(
+            query.from_user.id, query.from_user.id, "selfbot_command", {"command": ".devices"}
+        )
+        await query.edit_message_text(
+            f"درخواست فهرست نشست‌ها و دستگاه‌های حساب ثبت شد (شناسه کار: {task_id}).\n"
+            "گزارش در Saved Messages حساب متصل قرار می‌گیرد.",
+            reply_markup=back_main(),
+        )
+        return
+    if data == "self_connect_qr":
+        ok, message, qr_image = await login_manager.start_qr_login(query.from_user.id)
+        if not ok or qr_image is None:
+            await query.edit_message_text("❌ " + message, reply_markup=back_main())
+            return
+        await query.edit_message_text(
+            "🔗 QR ورود آماده شد. تصویر را در همین گفتگوی خصوصی دریافت می‌کنی.",
+            reply_markup=back_main(),
+        )
+        await context.bot.send_photo(
+            chat_id=query.from_user.id,
+            photo=qr_image,
+            caption=message,
+        )
+        asyncio.create_task(_complete_qr_login(query.from_user.id, context.bot))
         return
     if data.startswith("ai:specialist:"):
         await _direct_panel_callback(query, context, "direct:ai:specialist:" + data.rsplit(":", 1)[1])
@@ -2144,85 +2172,48 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         session = await login_manager.get_session(query.from_user.id)
         status = "🟢 نشست ذخیره‌شده موجود است" if session else "🔴 نشست ذخیره‌شده‌ای وجود ندارد"
         api_status = "آماده" if settings.API_ID and settings.API_HASH else "تنظیم نشده"
+        rows = [
+            [InlineKeyboardButton("🔗 اتصال با QR", callback_data="self_connect_qr")],
+            [InlineKeyboardButton("📱 دستگاه‌ها و نشست‌ها", callback_data="self_devices")],
+            [InlineKeyboardButton("🔙 منوی اصلی", callback_data="back_main")],
+        ]
         await query.edit_message_text(
             f"🔌 **وضعیت نشست:** {status}\n"
-            f"⚙️ **تنظیمات ورود شخصی:** {api_status}\n\n"
-            "ورود کد و رمز در چت غیرفعال است؛ اتصال QR امن در حال آماده‌سازی است.",
-            reply_markup=back_main(), parse_mode="Markdown"
+            f"⚙️ **تنظیمات برنامه تلگرام روی میزبان:** {api_status}\n\n"
+            "برای اتصال، QR را با برنامه رسمی تلگرام اسکن کن. کد ورود و رمز دومرحله‌ای را به هلپر نفرست. "
+            "API_ID و API_HASH همچنان لازم‌اند، اما فقط در Secretهای خصوصی میزبان قرار می‌گیرند.",
+            reply_markup=_inline(rows), parse_mode="Markdown"
         )
     else:
         await query.edit_message_text("🚧 این گزینه هنوز handler اجرایی ندارد.", reply_markup=back_main())
 
 
+async def _complete_qr_login(user_id: int, bot):
+    success, message = await login_manager.finish_qr_login(user_id)
+    try:
+        await bot.send_message(
+            chat_id=user_id,
+            text=("✅ " if success else "⚠️ ") + message,
+            reply_markup=main_menu() if success else back_main(),
+        )
+    except Exception:
+        logger.exception("Could not notify owner about QR login result")
+
+
 async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
-        await update.message.reply_text("⛔️ دسترسی ندارید.")
-        return ConversationHandler.END
-    await update.message.reply_text(
-        "🔐 ورود با شماره، کد یک‌بارمصرف یا رمز دومرحله‌ای داخل چت ربات غیرفعال است.\n"
-        "برای حفاظت از حساب، این اطلاعات را در هیچ گفتگوی رباتی ارسال نکن.\n\n"
-        "اتصال امن باید از طریق جریان تأیید مستقیم تلگرام (مانند QR Login) انجام شود. "
-        "این مسیر در حال آماده‌سازی است؛ تا آن زمان از نشست ذخیره‌شده قبلی استفاده می‌شود.\n"
-        "API_ID و API_HASH نیز باید فقط در Secretهای محیط اجرا تنظیم شوند."
-    )
-    return ConversationHandler.END
-
-async def login_phone(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    phone = update.message.text.strip()
-    try:
-        success, msg = await login_manager.start_login(update.effective_user.id, phone)
-        await update.message.reply_text(msg)
-        return CODE if success else ConversationHandler.END
-    finally:
-        try:
-            await update.message.delete()
-        except Exception:
-            logger.debug("Could not delete phone message", exc_info=True)
-
-
-async def login_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    code = update.message.text.strip().replace(" ", "").replace("-", "")
-    try:
-        success, msg, session_string = await login_manager.verify_code(update.effective_user.id, code)
-        await update.message.reply_text(msg)
-        if session_string:
-            return ConversationHandler.END
-        if "رمز" in msg or "2FA" in msg or "۲FA" in msg:
-            return PASSWORD
-        if "کد نادرست" in msg:
-            return CODE
-        await login_manager.cancel_login(update.effective_user.id)
-        return ConversationHandler.END
-    finally:
-        try:
-            await update.message.delete()
-        except Exception:
-            logger.debug("Could not delete code message", exc_info=True)
-
-
-async def login_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    try:
-        success, msg, session_string = await login_manager.verify_password(
-            update.effective_user.id, update.message.text.strip()
-        )
-        await update.message.reply_text(msg)
-        if success:
-            return ConversationHandler.END
-        if "رمز نادرست" in msg:
-            return PASSWORD
-        await login_manager.cancel_login(update.effective_user.id)
-        return ConversationHandler.END
-    finally:
-        try:
-            await update.message.delete()
-        except Exception:
-            logger.debug("Could not delete 2FA message", exc_info=True)
-
+        await update.effective_message.reply_text("⛔️ دسترسی ندارید.")
+        return
+    ok, message, qr_image = await login_manager.start_qr_login(update.effective_user.id)
+    if not ok or qr_image is None:
+        await update.effective_message.reply_text("❌ " + message)
+        return
+    await update.effective_message.reply_photo(photo=qr_image, caption=message)
+    asyncio.create_task(_complete_qr_login(update.effective_user.id, context.bot))
 
 async def login_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await login_manager.cancel_login(update.effective_user.id)
-    await update.message.reply_text("❌ لاگین لغو شد و اتصال موقت بسته شد.")
-    return ConversationHandler.END
+    await update.effective_message.reply_text("درخواست اتصال QR لغو شد. نشست قبلی تغییری نکرد.")
 
 
 
@@ -2306,15 +2297,7 @@ async def localized_helper_command(update: Update, context: ContextTypes.DEFAULT
 
 def main():
     application = Application.builder().token(settings.BOT_TOKEN).build()
-    conv = ConversationHandler(
-        entry_points=[CommandHandler("login", login_start)],
-        states={
-            PHONE: [MessageHandler(filters.TEXT & ~filters.COMMAND, login_phone)],
-            CODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, login_code)],
-            PASSWORD: [MessageHandler(filters.TEXT & ~filters.COMMAND, login_password)],
-        },
-        fallbacks=[CommandHandler("cancel", login_cancel)],
-    )
+    # Login is QR-only; the helper never receives OTP or 2FA text.
     # Global standby gate must run before all regular handlers.
     application.add_handler(TypeHandler(Update, runtime_gate), group=-1)
     application.add_handler(InlineQueryHandler(inline_panel))
@@ -2322,6 +2305,8 @@ def main():
     # Accept the owner's shutdown phrase wherever the bot can receive the message.
     application.add_handler(MessageHandler(filters.TEXT & filters.Regex(r"^(?:\.خاموشی|خاموشی)$"), shutdown_command))
     application.add_handler(CommandHandler("panel", panel_command))
+    application.add_handler(CommandHandler("login", login_start))
+    application.add_handler(CommandHandler("cancel", login_cancel))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("friends", friends_command))
     application.add_handler(CommandHandler("enemies", enemies_command))
@@ -2339,7 +2324,6 @@ def main():
         ),
         localized_helper_command,
     ))
-    application.add_handler(conv)
     application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_message))
     application.add_handler(MessageHandler(
         filters.ChatType.PRIVATE & filters.PHOTO, profile_photo_message
