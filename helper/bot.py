@@ -13,7 +13,7 @@ from helper.login import login_manager
 from helper.keyboards import (
     main_menu, profile_menu, clock_menu, messaging_menu,
     security_menu, locks_menu, group_menu, media_menu, tools_menu,
-    back_main, back_to
+    action_menu, back_main, back_to
 )
 from database.db import init_db
 
@@ -151,9 +151,20 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("🟢 همیشه آنلاین: .آنلاین روشن یا .آنلاین خاموش", reply_markup=back_to("menu_messaging"))
     elif data == "msg_action":
         await query.edit_message_text(
-            "⚡ اکشن: .اکشن typing/voice/round/photo/video/doc/sticker/game/off\n"
-            "برای توقف اکشن از off استفاده کن.",
-            reply_markup=back_to("menu_messaging"),
+            "⚡ **مدیریت اکشن‌ها**\\nیکی از گزینه‌ها را انتخاب کن؛ دستور مربوطه در سلف‌بات نمایش داده می‌شود.",
+            reply_markup=action_menu(),
+            parse_mode="Markdown",
+        )
+    elif data.startswith("act_"):
+        action_names = {
+            "act_typing": "typing", "act_voice": "voice", "act_round": "round",
+            "act_photo": "photo", "act_video": "video", "act_doc": "doc",
+            "act_sticker": "sticker", "act_game": "game",
+        }
+        command = ".آنلاین روشن" if data == "act_online" else ".اکشن " + action_names.get(data, "off")
+        await query.edit_message_text(
+            "این دستور را در گفتگوی سلف‌بات ارسال کن:\\n" + command,
+            reply_markup=action_menu(),
         )
     elif data == "msg_textformat":
         await query.edit_message_text(
