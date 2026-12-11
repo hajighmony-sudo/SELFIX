@@ -30,9 +30,27 @@ from services.runtime_control import is_runtime_enabled, set_runtime_enabled
 from services.rates import RatesConfig, format_snapshot, get_rates
 from services.extension_patterns import MAX_SELF_DESTRUCT_SECONDS
 from services.utility import parse_duration
+from services.cloudflare_sync import CloudflareSyncService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
+cloudflare_sync = CloudflareSyncService()
+
+
+async def _cloudflare_post_init(application):
+    if not cloudflare_sync.enabled:
+        logger.info("Cloudflare heartbeat is disabled; local SELFIX remains independent")
+        return
+    application.bot_data["cloudflare_sync_task"] = asyncio.create_task(
+        cloudflare_sync.run(), name="selfix-cloudflare-heartbeat"
+    )
+
+
+async def _cloudflare_post_shutdown(application):
+    task = application.bot_data.pop("cloudflare_sync_task", None)
+    if task is not None:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 async def _user_settings(user_id: int):
     async with AsyncSessionLocal() as session:
@@ -1767,6 +1785,35 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(query.from_user.id):
         await query.edit_message_text("⛔️ دسترسی ندارید.")
         return
+    if data == "cloudflare_status":
+        if not cloudflare_sync.enabled:
+            await query.edit_message_text(
+                "☁️ اتصال Cloudflare تنظیم نشده است.\n"
+                "CLOUDFLARE_API_URL و CLOUDFLARE_API_TOKEN را فقط در محیط امن میزبان تنظیم کن.",
+                reply_markup=back_main(),
+            )
+            return
+        try:
+            status = await cloudflare_sync.get_status()
+            state = "🟢 آنلاین" if status["connected"] else "⚪ آفلاین / heartbeat قدیمی"
+            details = (
+                f"نسخه: {status['version']}\n"
+                f"وضعیت: {status['state']}\n"
+                f"آخرین heartbeat: {status['last_seen'] or 'ثبت نشده'}"
+            )
+            await query.edit_message_text(
+                "☁️ وضعیت Cloudflare\n" + state + "\n" + details,
+                reply_markup=back_main(),
+            )
+        except Exception:
+            logger.warning("Could not read Cloudflare status", exc_info=True)
+            await query.edit_message_text(
+                "⚠️ وضعیت Cloudflare دریافت نشد. آدرس Worker، دسترسی D1 و Secret را بررسی کن؛
+"
+                "سلف محلی مستقل از این اتصال باقی می‌ماند.",
+                reply_markup=back_main(),
+            )
+        return
     if data.startswith("direct:"):
         await _direct_panel_callback(query, context, data)
         return
@@ -2443,7 +2490,13 @@ async def localized_helper_command(update: Update, context: ContextTypes.DEFAULT
 
 
 def main():
-    application = Application.builder().token(settings.BOT_TOKEN).build()
+    application = (
+        Application.builder()
+        .token(settings.BOT_TOKEN)
+        .post_init(_cloudflare_post_init)
+        .post_shutdown(_cloudflare_post_shutdown)
+        .build()
+    )
     # Login is QR-only; the helper never receives OTP or 2FA text.
     # Global standby gate must run before all regular handlers.
     application.add_handler(TypeHandler(Update, runtime_gate), group=-1)
