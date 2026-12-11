@@ -587,8 +587,14 @@ class SelfBot:
             if argument.startswith("حذف کلید ") or argument.startswith("remove key "):
                 provider = argument.split(maxsplit=2)[2]
                 try:
-                    await self.ai.remove_provider(me.id, provider)
-                    return await event.edit("🗑 کلید این سرویس حذف شد.")
+                    normalized_provider = self.ai.normalize_provider(provider)
+                    if self.ai._environment_key(normalized_provider):
+                        return await event.edit(
+                            "این کلید از متغیر محیطی میزبان خوانده می‌شود و از داخل تلگرام حذف نمی‌شود. "
+                            "برای لغو اتصال، متغیر مربوطه را از Secret Store یا فایل .env خصوصی میزبان پاک کن و سرویس را راه‌اندازی مجدد کن."
+                        )
+                    await self.ai.remove_provider(me.id, normalized_provider)
+                    return await event.edit("🗑 کلید قدیمی ذخیره‌شده در دیتابیس حذف شد.")
                 except Exception as exc:
                     return await event.edit("❌ " + str(exc)[:220])
             if argument in {"پاکسازی", "clear"}:
