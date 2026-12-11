@@ -1105,12 +1105,18 @@ class SelfBot:
                     allowed_prefixes = (
                         ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
                         ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
+                        ".تگ ادمین",
                     )
                     if command != ".devices" and not command.startswith(allowed_prefixes):
                         raise ValueError("فرمان سلف‌بات مجاز نیست")
-                    target = chat_id if command == ".devices" else "me"
+                    target = chat_id if command in {".devices", ".تگ ادمین"} else "me"
                     await self.client.send_message(target, command)
-                    detail = "درخواست گزارش دستگاه‌ها فرستاده شد." if command == ".devices" else "فرمان افزونه به Saved Messages حساب شخصی فرستاده شد."
+                    if command == ".devices":
+                        detail = "درخواست گزارش دستگاه‌ها فرستاده شد."
+                    elif command == ".تگ ادمین":
+                        detail = "درخواست فهرست مدیران در گروه انتخاب‌شده ارسال شد."
+                    else:
+                        detail = "فرمان به Saved Messages حساب شخصی فرستاده شد."
                     ok = True
                 elif task_type in {"user_block", "user_unblock"}:
                     target = payload.get("target", "")
