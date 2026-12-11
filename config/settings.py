@@ -5,8 +5,8 @@ import os
 
 
 class Settings(BaseSettings):
-    API_ID: int = Field(..., description="Telegram API ID")
-    API_HASH: str = Field(..., description="Telegram API Hash")
+    API_ID: Optional[int] = Field(default=None, description="Telegram API ID; only required for personal-account login")
+    API_HASH: Optional[str] = Field(default=None, description="Telegram API Hash; only required for personal-account login")
     BOT_TOKEN: str = Field(..., description="Helper Bot Token")
     OWNER_ID: int = Field(..., description="Owner Telegram User ID")
     
