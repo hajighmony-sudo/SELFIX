@@ -104,6 +104,18 @@ class LoginManager:
         try:
             await asyncio.wait_for(data["qr"].wait(), timeout=180)
             me = await client.get_me()
+            # A QR may be scanned by a different Telegram account than the
+            # user who requested it. Never bind that session to the requester.
+            if me is None or int(me.id) != int(user_id):
+                logger.warning(
+                    "QR account mismatch: requested owner=%s authenticated account=%s",
+                    user_id,
+                    getattr(me, "id", None),
+                )
+                return False, (
+                    "این QR با حساب تلگرام دیگری تأیید شد. برای جلوگیری از قاطی‌شدن حساب‌ها، "
+                    "نشست ذخیره نشد. دوباره از حساب درست خودت QR بگیر."
+                )
             session_string = client.session.save()
             await self._save_session(user_id, "QR", session_string)
             return True, "اتصال حساب تأیید شد. هسته Python در صورت فعال‌بودن، به‌صورت خودکار متصل می‌شود."
