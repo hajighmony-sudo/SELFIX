@@ -30,6 +30,8 @@ REPORT_COMMAND_PATTERN = r"^\.?گزارش$"
 
 class SelfBot:
     def __init__(self, session_string: str = None):
+        if not settings.API_ID or not settings.API_HASH:
+            raise RuntimeError("برای اجرای حساب شخصی، API_ID و API_HASH باید در محیط اجرا تنظیم شوند.")
         if session_string:
             self.client = TelegramClient(StringSession(session_string), settings.API_ID, settings.API_HASH)
         else:
