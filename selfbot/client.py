@@ -15,6 +15,7 @@ from services.security import SecurityService
 from services.groups import GroupsService
 from services.media import MediaService
 from services.tools import ToolsService
+from services.ai import AIService
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ class SelfBot:
         self.groups = GroupsService(self.client)
         self.media = MediaService(self.client)
         self.tools = ToolsService(self.client)
+        self.ai = AIService()
 
     def cmd(self, pattern: str):
         return events.NewMessage(outgoing=True, pattern=re.compile(pattern, re.S | re.I))
@@ -336,6 +338,86 @@ class SelfBot:
                 target=target,
                 reply_to=reply_to,
             )
+
+        # ---- هوش مصنوعی و متخصص ----
+        async def run_ai_reply(event, prompt, specialist="general"):
+            me = await c.get_me()
+            await event.edit("🤖 در حال دریافت پاسخ...")
+            try:
+                answer = await self.ai.ask(
+                    me.id, event.chat_id, prompt, specialist=specialist
+                )
+            except Exception as exc:
+                logger.warning("AI request failed: %s", exc)
+                return await event.edit(
+                    f"خطا در هوش مصنوعی: {str(exc)[:300]}",
+                    parse_mode=None,
+                )
+
+            chunks = [answer[i:i + 3800] for i in range(0, len(answer), 3800)]
+            if not chunks:
+                return await event.edit("پاسخی دریافت نشد.")
+            await event.edit(chunks[0], parse_mode=None)
+            for chunk in chunks[1:]:
+                await c.send_message(event.chat_id, chunk, parse_mode=None)
+
+        @c.on(self.cmd(r"^(?:\.هوش|\.ai)(?:\s+(.+))?$"))
+        async def ai_command(event):
+            me = await c.get_me()
+            command_text = (event.pattern_match.group(1) or "").strip()
+            normalized = command_text.replace("ي", "ی").replace("ك", "ک")
+            if normalized.lower() in ("وضعیت", "status"):
+                return await event.edit(await self.ai.status(me.id), parse_mode=None)
+            if normalized.lower() in ("پاکسازی", "clear"):
+                await self.ai.clear_history(me.id, event.chat_id)
+                return await event.edit("✅ سابقه‌ی گفت‌وگوی AI در این چت پاک شد.")
+
+            prompt = command_text
+            if not prompt and event.is_reply:
+                reply = await event.get_reply_message()
+                prompt = (reply.raw_text or "").strip()
+            if not prompt:
+                return await event.edit(
+                    "برای پرسیدن سؤال بنویس: .هوش <متن سؤال>\n"
+                    "یا روی یک پیام ریپلای کن و فقط .هوش را بفرست.\n"
+                    "وضعیت: .هوش وضعیت | پاکسازی: .هوش پاکسازی",
+                    parse_mode=None,
+                )
+            await run_ai_reply(event, prompt)
+
+        @c.on(self.cmd(r"^(?:\.متخصص|\.expert)(?:\s+(.+))?$"))
+        async def specialist_command(event):
+            raw = (event.pattern_match.group(1) or "").strip()
+            mode = "general"
+            prompt = raw
+            if raw:
+                parts = raw.split(maxsplit=1)
+                candidate = self.ai.normalize_specialist(parts[0])
+                known_aliases = {
+                    "برنامه نویسی", "کدنویسی", "programming", "ترجمه", "مترجم",
+                    "translation", "نویسندگی", "نویسنده", "writing",
+                    "آموزشی", "معلم", "teacher", "تحلیل", "تحلیلگر", "analysis",
+                    "عمومی", "general",
+                }
+                role_token = parts[0].replace("\u200c", " ")
+                if role_token in known_aliases:
+                    mode = candidate
+                    prompt = parts[1] if len(parts) > 1 else ""
+            if not prompt and event.is_reply:
+                reply = await event.get_reply_message()
+                prompt = (reply.raw_text or "").strip()
+            if not prompt:
+                return await event.edit(
+                    "متخصص‌ها:\n"
+                    "• .متخصص برنامه‌نویسی <سؤال>\n"
+                    "• .متخصص ترجمه <متن>\n"
+                    "• .متخصص نویسندگی <موضوع>\n"
+                    "• .متخصص آموزشی <سؤال>\n"
+                    "• .متخصص تحلیل <متن>\n"
+                    "• .متخصص عمومی <سؤال>",
+                    parse_mode=None,
+                )
+            await run_ai_reply(event, prompt, specialist=mode)
 
         # ---- incoming ----
         @c.on(events.NewMessage(incoming=True))
