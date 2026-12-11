@@ -7,6 +7,7 @@ import json
 import logging
 import re
 from telethon import TelegramClient, events, types
+from telethon.tl.functions.account import GetAuthorizationsRequest
 from telethon.sessions import StringSession
 from sqlalchemy import select
 from config.settings import settings
@@ -888,6 +889,47 @@ class SelfBot:
             except Exception:
                 logger.exception("Could not apply outgoing text format")
 
+        @c.on(self.cmd(r"^(?:\\.devices|\\.دستگاه‌ها|\\.دستگاهها)$"))
+        async def devices_cmd(event):
+            """Show Telegram authorization sessions without exposing IPs or session secrets."""
+            try:
+                result = await c(GetAuthorizationsRequest())
+                authorizations = list(getattr(result, "authorizations", []) or [])
+                authorizations.sort(key=lambda item: bool(getattr(item, "current", False)), reverse=True)
+                if not authorizations:
+                    return await event.edit("📱 هیچ نشست فعالی از تلگرام دریافت نشد.", parse_mode=None)
+
+                lines = [f"📱 **دستگاه‌ها و نشست‌های فعال حساب**  |  {len(authorizations)} نشست"]
+                for index, auth in enumerate(authorizations[:12], start=1):
+                    device = getattr(auth, "device_model", None) or "دستگاه نامشخص"
+                    app = " ".join(part for part in [getattr(auth, "app_name", None), getattr(auth, "app_version", None)] if part)
+                    platform_text = " ".join(part for part in [getattr(auth, "platform", None), getattr(auth, "system_version", None)] if part)
+                    location = ", ".join(part for part in [getattr(auth, "region", None), getattr(auth, "country", None)] if part) or "نامشخص"
+                    last_active = getattr(auth, "date_active", None)
+                    created = getattr(auth, "date_created", None)
+                    last_active_text = last_active.strftime("%Y-%m-%d %H:%M UTC") if last_active else "نامشخص"
+                    created_text = created.strftime("%Y-%m-%d %H:%M UTC") if created else "نامشخص"
+                    current = "🟢 همین نشست" if getattr(auth, "current", False) else "⚪ نشست دیگر"
+                    official = "برنامه رسمی" if getattr(auth, "official_app", False) else "برنامه شخص ثالث"
+                    unconfirmed = " | ⚠️ تأییدنشده" if getattr(auth, "unconfirmed", False) else ""
+                    lines.extend([
+                        "",
+                        f"{index}. **{device}**",
+                        f"برنامه: {app or \"نامشخص\"} ({official})",
+                        f"سیستم: {platform_text or \"نامشخص\"}",
+                        f"موقعیت تقریبی: {location}",
+                        f"آخرین فعالیت: {last_active_text}",
+                        f"تاریخ ایجاد: {created_text}",
+                        current + unconfirmed,
+                    ])
+                if len(authorizations) > 12:
+                    lines.append(f"\n… و {len(authorizations) - 12} نشست دیگر")
+                lines.append("\nبرای پایان‌دادن به نشست ناشناس، از Telegram → Settings → Devices استفاده کن. این گزارش IP یا کلید نشست را نمایش نمی‌دهد.")
+                await event.edit("\n".join(lines), parse_mode="md")
+            except Exception:
+                logger.exception("Could not fetch Telegram authorizations")
+                await event.edit("❌ دریافت نشست‌ها ناموفق بود. اتصال سلف‌بات و مجوز دسترسی تلگرام را بررسی کن.", parse_mode=None)
+
         # ---- incoming ----
         @c.on(events.NewMessage(incoming=True))
         async def incoming(event):
@@ -1035,10 +1077,11 @@ class SelfBot:
                     )
                 elif task_type == "selfbot_command":
                     command = str(payload.get("command", "")).strip()
-                    if not command.startswith((".anim ", ".selfdestruct ")):
-                        raise ValueError("فرمان افزونه مجاز نیست")
-                    await self.client.send_message("me", command)
-                    detail = "فرمان افزونه به Saved Messages حساب شخصی فرستاده شد."
+                    if command != ".devices" and not command.startswith((".anim ", ".selfdestruct ")):
+                        raise ValueError("فرمان سلف‌بات مجاز نیست")
+                    target = chat_id if command == ".devices" else "me"
+                    await self.client.send_message(target, command)
+                    detail = "درخواست گزارش دستگاه‌ها فرستاده شد." if command == ".devices" else "فرمان افزونه به Saved Messages حساب شخصی فرستاده شد."
                     ok = True
                 elif task_type in {"user_block", "user_unblock"}:
                     target = payload.get("target", "")
