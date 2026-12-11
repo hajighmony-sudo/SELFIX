@@ -1743,9 +1743,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "نمونه: .فرمت بولد\nبرای بازگشت: .فرمت عادی",
             reply_markup=back_to("menu_messaging"),
         )
-    elif data == "msg_anim":
-        await query.edit_message_text("🚧 انیمیشن هنوز به منطق اجرایی متصل نشده است.", reply_markup=back_to("menu_messaging"))
-
     elif data == "menu_security":
         await query.edit_message_text("🛡 **امنیت**", reply_markup=security_menu(), parse_mode="Markdown")
     elif data == "sec_guard":
