@@ -349,7 +349,7 @@ class SelfBot:
             text = "\n".join([f"• {i.target_name or i.target_id}" for i in items]) or "خالی"
             await event.edit(f"👀 **فضول‌ها:**\n{text}")
 
-        @c.on(self.cmd(r"^(?:\\.?عضویت اجباری|\\.?forcejoin)\\s+(روشن|خاموش|on|off)(?:\\s+@?([A-Za-z0-9_]{5,32}))?$"))
+        @c.on(self.cmd(r"^(?:\.?عضویت اجباری|\.?forcejoin)\s+(روشن|خاموش|on|off)(?:\s+@?([A-Za-z0-9_]{5,32}))?$"))
         async def force_join_cmd(event):
             me = await c.get_me()
             mode = event.pattern_match.group(1)
