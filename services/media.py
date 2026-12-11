@@ -10,7 +10,9 @@ import socket
 import tempfile
 from urllib.parse import urlsplit
 
+import aiohttp
 from telethon import TelegramClient
+from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -233,8 +235,45 @@ class MediaService:
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 
+    async def _transcode_video_note_go(self, source_path: str, work_dir: str) -> str:
+        """Use the optional authenticated Go worker; return its MP4 in the local work dir."""
+        base_url = (settings.MEDIA_GO_URL or "").strip().rstrip("/")
+        token = (settings.MEDIA_GO_TOKEN or "").strip()
+        if not base_url or not token:
+            raise RuntimeError("Go media worker is not configured")
+        output_path = os.path.join(work_dir, "selfix-video-note-go.mp4")
+        timeout = aiohttp.ClientTimeout(total=110, connect=5, sock_read=100)
+        form = aiohttp.FormData()
+        with open(source_path, "rb") as source:
+            form.add_field("file", source, filename="source-video.bin", content_type="application/octet-stream")
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(
+                    base_url + "/v1/video-note",
+                    data=form,
+                    headers={"Authorization": "Bearer " + token},
+                ) as response:
+                    if response.status != 200:
+                        detail = (await response.text())[:240]
+                        raise RuntimeError(f"Go media worker returned {response.status}: {detail}")
+                    total = 0
+                    with open(output_path, "wb") as output:
+                        async for chunk in response.content.iter_chunked(64 * 1024):
+                            total += len(chunk)
+                            if total > self.MAX_DOWNLOAD_BYTES:
+                                raise ValueError("حجم خروجی ویدیو گرد از سقف ۱۰۰ مگابایت بیشتر است")
+                            output.write(chunk)
+        if total <= 0 or not os.path.isfile(output_path):
+            raise RuntimeError("Go media worker returned an empty video")
+        return output_path
+
     async def _transcode_video_note(self, source_path: str, work_dir: str) -> str:
-        """Create a square H.264 MP4 that Telegram can send as a video note."""
+        """Use Go when configured, otherwise transcode locally with FFmpeg."""
+        if settings.MEDIA_GO_URL and settings.MEDIA_GO_TOKEN:
+            try:
+                return await self._transcode_video_note_go(source_path, work_dir)
+            except Exception:
+                logger.warning("Go media worker unavailable; falling back to local FFmpeg", exc_info=True)
+
         import asyncio
 
         probe = await asyncio.create_subprocess_exec(
