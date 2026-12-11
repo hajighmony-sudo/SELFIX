@@ -1349,12 +1349,30 @@ async def _direct_panel_callback(query, context, data: str):
 
     if data == "direct:menu:media":
         target = int(context.user_data.get("media_target_chat") or owner_id)
-        rows = [[button("دانلود از لینک", "media:input:media_url")],
+        rows = [[button("دانلود از لینک (اینستاگرام/تیک‌تاک و ...)", "media:input:media_url")],
                 [button("دانلود از لینک پیام تلگرام", "media:input:media_message_link")],
-                [button("تبدیل پیام ویدیویی به ویدیو گرد", "media:input:media_video_note_link")],
+                [button("راهنمای دانلود با ریپلای", "media:reply-guide")],
+                [button("تبدیل لینک ویدیو به ویدیوگرد", "media:input:media_video_note_link")],
+                [button("راهنمای تبدیل با ریپلای", "media:round-reply-guide")],
                 [button("انتخاب مقصد خروجی", "media:targets")],
                 [button("بازگشت", "back:main")]]
         await query.edit_message_text(f"رسانه؛ مقصد فعلی: {target}\nبرای لینک پیام خصوصی، حساب سلف‌بات باید به آن گفتگو دسترسی داشته باشد.", reply_markup=_inline(rows))
+        return
+
+    if data == "direct:media:reply-guide":
+        await query.edit_message_text(
+            "برای دانلود رسانه‌ای که در همان گفتگو دریافت کرده‌ای: در حساب شخصی روی پیام رسانه ریپلای کن و «.دانلود» را بفرست. "
+            "این حالت به ریپلای واقعی در همان گفتگو نیاز دارد و از دکمه پنل نمی‌تواند پیام مرجع را حدس بزند.",
+            reply_markup=_inline([[button("بازگشت", "menu:media")]]),
+        )
+        return
+
+    if data == "direct:media:round-reply-guide":
+        await query.edit_message_text(
+            "برای تبدیل ویدیو به ویدیوگرد: در حساب شخصی روی پیام ویدیویی ریپلای کن و «.ویدیو گرد» را بفرست. "
+            "ویدیو باید شرایط و محدودیت‌های تلگرام را داشته باشد.",
+            reply_markup=_inline([[button("بازگشت", "menu:media")]]),
+        )
         return
 
     if data == "direct:media:targets":
