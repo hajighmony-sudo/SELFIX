@@ -374,7 +374,14 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def ai_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Accept provider credentials only in the owner's private helper chat."""
+    """Handle private panel inputs and optional AI provider credentials."""
+    pending = context.user_data.pop("panel_pending", None)
+    if pending:
+        if not _is_owner(update.effective_user.id) or update.effective_chat.type != "private":
+            await update.effective_message.reply_text("ورودی پنل فقط در گفتگوی خصوصی مالک پذیرفته می‌شود.")
+            return
+        await _handle_panel_input(update, context, pending)
+        return
     provider = context.user_data.get("awaiting_ai_key")
     if not provider:
         return
