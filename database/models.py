@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Text, DateTime, ForeignKey, BigInteger
+from sqlalchemy import Column, Integer, String, Boolean, Text, DateTime, ForeignKey, BigInteger, UniqueConstraint
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.sql import func
 from datetime import datetime
@@ -11,7 +11,7 @@ class UserSettings(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(BigInteger, unique=True, index=True, nullable=False)
-    
+
     # Profile
     clock_enabled = Column(Boolean, default=False)
     clock_in_name = Column(Boolean, default=True)
@@ -19,22 +19,22 @@ class UserSettings(Base):
     clock_format = Column(String(50), default="%H:%M")
     original_first_name = Column(String(128), nullable=True)
     original_bio = Column(Text, nullable=True)
-    
+
     # Secretary
     secretary_enabled = Column(Boolean, default=False)
     secretary_text = Column(Text, default="سلام، فعلاً آنلاین نیستم. پیام بذارید بعداً جواب می‌دم 🌟")
     secretary_delay = Column(Integer, default=10)
     secretary_only_offline = Column(Boolean, default=True)
-    
+
     # Auto Seen
     auto_seen_enabled = Column(Boolean, default=False)
-    
+
     # Always Online
     always_online = Column(Boolean, default=False)
-    
+
     # Text mode
     text_format = Column(String(20), default="normal")
-    
+
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
@@ -144,6 +144,19 @@ class GroupSettings(Base):
     force_join_channel = Column(String(64), nullable=True)
     word_filter = Column(Boolean, default=False)
     created_at = Column(DateTime, default=func.now())
+
+
+class GroupAntiSpamConfig(Base):
+    """Persistent per-chat anti-spam thresholds."""
+    __tablename__ = "group_anti_spam_config"
+    __table_args__ = (UniqueConstraint("user_id", "chat_id", name="uq_antispam_user_chat"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    chat_id = Column(BigInteger, index=True, nullable=False)
+    max_messages = Column(Integer, nullable=False, default=5)
+    window_seconds = Column(Integer, nullable=False, default=6)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
 
 class FilteredWord(Base):
