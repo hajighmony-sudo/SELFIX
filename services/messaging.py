@@ -300,21 +300,46 @@ class MessagingService:
                 session.add(s)
             s.always_online = enabled
             await session.commit()
-        if enabled and not self._running_online:
+
+        if enabled:
+            if self._online_task is None or self._online_task.done():
+                self._running_online = True
+                self._online_task = asyncio.create_task(self._online_loop())
+        else:
+            self._running_online = False
+            task = self._online_task
+            self._online_task = None
+            if task is not None and not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+    async def resume_automations(self, user_id: int):
+        """Restore persisted background status automation after reconnecting."""
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+            obj = result.scalar_one_or_none()
+            should_run_online = bool(obj and obj.always_online)
+        if should_run_online and (self._online_task is None or self._online_task.done()):
             self._running_online = True
             self._online_task = asyncio.create_task(self._online_loop())
-        elif not enabled:
-            self._running_online = False
-            if self._online_task:
-                self._online_task.cancel()
+        return should_run_online
 
     async def _online_loop(self):
-        while self._running_online:
-            try:
-                await self.client(functions.account.UpdateStatusRequest(offline=False))
-            except Exception:
-                pass
-            await asyncio.sleep(30)
+        try:
+            while self._running_online:
+                try:
+                    await self.client(functions.account.UpdateStatusRequest(offline=False))
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.debug("Always-online status update failed", exc_info=True)
+                await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            raise
+        finally:
+            self._running_online = False
+            if self._online_task is asyncio.current_task():
+                self._online_task = None
 
     # ---------- Text Format ----------
     async def set_text_format(self, user_id: int, fmt: str):
