@@ -335,6 +335,25 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
                     session.add(FilteredWord(user_id=owner_id, chat_id=chat_id, word=value.casefold()))
                 await session.commit()
             answer = "واژه به فیلتر گروه اضافه شد."
+        elif kind == "group_spam_limits":
+            parts = value.split()
+            if len(parts) != 2:
+                raise ValueError("قالب درست: تعداد پیام و بازه ثانیه؛ نمونه ۵ ۶")
+            count, window = int(parts[0]), int(parts[1])
+            if not 2 <= count <= 20 or not 2 <= window <= 60:
+                raise ValueError("تعداد پیام باید ۲ تا ۲۰ و بازه ۲ تا ۶۰ ثانیه باشد")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(GroupAntiSpamConfig).where(
+                    GroupAntiSpamConfig.user_id == owner_id, GroupAntiSpamConfig.chat_id == chat_id
+                ))
+                config = result.scalar_one_or_none()
+                if config is None:
+                    config = GroupAntiSpamConfig(user_id=owner_id, chat_id=chat_id)
+                    session.add(config)
+                config.max_messages = count
+                config.window_seconds = window
+                await session.commit()
+            answer = "آستانه ضداسپم ذخیره شد."
         elif kind == "group_join_channel":
             channel = value.replace("https://t.me/", "").replace("http://t.me/", "").strip("@/")
             if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", channel):
