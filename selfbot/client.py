@@ -66,7 +66,7 @@ class SelfBot:
                 raise events.StopPropagation
 
         # ---- خاموشی سراسری ----
-        @c.on(self.cmd(r"^\\.خاموشی$"))
+        @c.on(self.cmd(r"^\.خاموشی$"))
         async def shutdown_handler(event):
             await event.edit("⛔️ خاموشی سراسری فعال شد؛ فعالیت ربات و سلف متوقف شد. برای روشن‌کردن، در ربات هلپر /start را بفرست.")
             await set_runtime_enabled(False)
