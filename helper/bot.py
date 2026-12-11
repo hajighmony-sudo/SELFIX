@@ -56,14 +56,24 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "profile_clock":
         await query.edit_message_text("⏰ **ساعت زنده**", reply_markup=clock_menu(), parse_mode="Markdown")
     elif data.startswith("clock_"):
-        msgs = {"on_name": "`/clock on name`", "on_bio": "`/clock on bio`", "on_both": "`/clock on both`", "off": "`/clock off`"}
-        await query.edit_message_text(msgs.get(data.replace("clock_", ""), "OK"), reply_markup=clock_menu(), parse_mode="Markdown")
+        msgs = {
+            "on_name": ".ساعت روشن اسم",
+            "on_bio": ".ساعت روشن بیو",
+            "on_both": ".ساعت روشن هر دو",
+            "off": ".ساعت خاموش",
+        }
+        await query.edit_message_text(
+            "این دستور را در گفتگوی سلف‌بات ارسال کن:\n" + msgs.get(data.replace("clock_", ""), ".ساعت وضعیت"),
+            reply_markup=clock_menu(),
+        )
     elif data == "profile_name":
-        await query.edit_message_text("✏️ `/setname اسم جدید`", reply_markup=back_to("menu_profile"), parse_mode="Markdown")
+        await query.edit_message_text("✏️ دستور را در سلف‌بات بفرست:\n.اسم نام جدید", reply_markup=back_to("menu_profile"))
     elif data == "profile_bio":
-        await query.edit_message_text("📝 `/setbio متن`", reply_markup=back_to("menu_profile"), parse_mode="Markdown")
+        await query.edit_message_text("📝 دستور را در سلف‌بات بفرست:\n.بیو متن جدید", reply_markup=back_to("menu_profile"))
+    elif data == "profile_photo":
+        await query.edit_message_text("🎨 در سلف‌بات روی یک عکس ریپلای کن و دستور .لوگو را بفرست", reply_markup=back_to("menu_profile"))
     elif data == "profile_copy":
-        await query.edit_message_text("🕵 `/copy @username`", reply_markup=back_to("menu_profile"), parse_mode="Markdown")
+        await query.edit_message_text("🕵 دستور را در سلف‌بات بفرست:\n.کپی پروفایل @username یا ریپلای به پیام کاربر", reply_markup=back_to("menu_profile"))
     elif data == "menu_messaging":
         await query.edit_message_text("💬 **پیام‌رسانی**", reply_markup=messaging_menu(), parse_mode="Markdown")
     elif data == "msg_secretary":
