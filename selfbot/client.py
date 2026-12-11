@@ -11,7 +11,10 @@ from telethon.sessions import StringSession
 from sqlalchemy import select
 from config.settings import settings
 from database.db import init_db, AsyncSessionLocal
-from database.models import ContactLabel, SilenceList, GroupSettings, FilteredWord, SelfbotTask
+from database.models import (
+    ContactLabel, SilenceList, GroupSettings, FilteredWord, SelfbotTask,
+    UserSettings, AutomationSettings,
+)
 from services.profile import ProfileService
 from services.messaging import MessagingService
 from services.security import SecurityService
@@ -127,6 +130,68 @@ class SelfBot:
             except Exception:
                 logger.exception("Could not list Telegram authorizations")
                 await event.edit("❌ دریافت فهرست دستگاه‌ها ناموفق بود؛ بعداً دوباره تلاش کن.")
+
+        # ---- گزارش زنده وضعیت سلف ----
+        @c.on(self.cmd(r"^\\.?وضعیت سلف$"))
+        async def live_status_cmd(event):
+            me = await c.get_me()
+            runtime_enabled = await is_runtime_enabled(me.id)
+            async with AsyncSessionLocal() as session:
+                user_result = await session.execute(
+                    select(UserSettings).where(UserSettings.user_id == me.id)
+                )
+                user_settings = user_result.scalar_one_or_none()
+                automation_result = await session.execute(
+                    select(AutomationSettings).where(AutomationSettings.user_id == me.id)
+                )
+                automation = automation_result.scalar_one_or_none()
+                group_result = await session.execute(
+                    select(GroupSettings).where(GroupSettings.user_id == me.id)
+                )
+                groups = list(group_result.scalars().all())
+                task_result = await session.execute(
+                    select(SelfbotTask).where(
+                        SelfbotTask.owner_id == me.id,
+                        SelfbotTask.status.in_(["pending", "running"]),
+                    )
+                )
+                active_tasks = len(task_result.scalars().all())
+
+            ai_status = await self.ai.status(me.id)
+            try:
+                clock = await self.profile.get_clock_status(me.id)
+                clock_enabled = bool(clock.get("enabled"))
+            except Exception:
+                clock_enabled = False
+
+            lines = [
+                "🩺 گزارش زنده SELFIX",
+                f"حساب: {me.first_name or 'بدون نام'}",
+                f"شناسه: {me.id}",
+                f"اتصال تلگرام: {'🟢 برقرار' if c.is_connected() else '🔴 قطع'}",
+                f"اجرای امکانات: {'🟢 روشن' if runtime_enabled else '⏸ خاموش'}",
+                "",
+                "پروفایل و پیام‌رسانی:",
+                f"ساعت زنده: {'روشن' if clock_enabled else 'خاموش'}",
+                f"منشی: {'روشن' if user_settings and user_settings.secretary_enabled else 'خاموش'}",
+                f"سین خودکار: {'روشن' if user_settings and user_settings.auto_seen_enabled else 'خاموش'}",
+                f"همیشه آنلاین: {'روشن' if user_settings and user_settings.always_online else 'خاموش'}",
+                f"پاسخ خودکار: {'روشن' if automation and automation.auto_reply_enabled else 'خاموش'}",
+                f"ری‌اکشن خودکار: {'روشن' if automation and automation.auto_react_enabled else 'خاموش'}",
+                "",
+                "گروه‌ها:",
+                f"گروه‌های دارای تنظیم: {len(groups)}",
+                f"ضداسپم فعال: {sum(bool(item.anti_spam) for item in groups)}",
+                f"فیلتر واژه فعال: {sum(bool(item.word_filter) for item in groups)}",
+                f"عضویت اجباری فعال: {sum(bool(item.force_join) for item in groups)}",
+                "",
+                f"هوش مصنوعی: {'روشن' if ai_status['enabled'] else 'خاموش'}",
+                f"ارائه‌دهنده فعال: {ai_status['active_provider'] or 'تنظیم نشده'}",
+                f"کارهای در صف: {active_tasks}",
+                "",
+                "این گزارش از داخل پردازش متصل سلف ساخته شده است؛ روشن‌بودن یک گزینه به معنی اجرای موفق آن در همه گفتگوها نیست.",
+            ]
+            await event.edit("\\n".join(lines), parse_mode=None)
 
         # ---- پروفایل ----
         @c.on(self.cmd(r"^(?:\.?کپی پروفایل|\.?copy)(?:\s+(.+))?$"))
