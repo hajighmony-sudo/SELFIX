@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     SESSIONS_DIR: str = "sessions"
     DATA_DIR: str = "data"
 
+    # AI API keys are encrypted with this Fernet key.
+    AI_ENCRYPTION_KEY: Optional[str] = None
+    OPENAI_MODEL: str = "gpt-4.1-mini"
+    GEMINI_MODEL: str = "gemini-4-hydrogen"
+    DEEPSEEK_MODEL: str = "deepseek-flash"
+    GROK_MODEL: str = "grok-4.7"
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
