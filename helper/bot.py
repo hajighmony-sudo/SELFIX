@@ -1453,6 +1453,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "msg_autoreact": "direct:menu:react",
         "msg_action": "direct:menu:action",
         "msg_textformat": "direct:menu:format",
+        "msg_anim": "direct:menu:extensions",
         "msg_online": "direct:menu:online",
         "sec_guard": "direct:menu:guard",
         "sec_block": "direct:menu:block",
