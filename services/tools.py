@@ -1,21 +1,26 @@
 """
 Tools Service - اطلاعات، تقلب بازی، ترجمه، پینگ، ماشین‌حساب، ارز
 """
+import asyncio
 import time
 import logging
-import random
 from telethon import TelegramClient, types
 from telethon.tl.types import InputMediaDice
 
 logger = logging.getLogger(__name__)
 
-# اموجی بازی‌ها برای نتیجه خوب
-DICE_EMOJIS = {
-    "dice": "🎲",
-    "dart": "🎯",
-    "basket": "🏀",
-    "football": "⚽",
-    "bowling": "🎳",
+# اموجی + مجموعه valueهای برد/بهترین (سبک VTR / Self1sazbot / tgself)
+GAMES = {
+    "dice": ("🎲", {6}),
+    "تاس": ("🎲", {6}),
+    "dart": ("🎯", {6}),
+    "دارت": ("🎯", {6}),
+    "basket": ("🏀", {4, 5}),
+    "بسکتبال": ("🏀", {4, 5}),
+    "football": ("⚽", {3, 4, 5}),
+    "فوتبال": ("⚽", {3, 4, 5}),
+    "bowling": ("🎳", {6}),
+    "بولینگ": ("🎳", {6}),
 }
 
 
@@ -41,35 +46,32 @@ class ToolsService:
         await event.reply(text, parse_mode="md")
         return text
 
-    async def send_rigged_dice(self, chat_id, game: str = "dice"):
+    async def send_rigged_dice(self, chat_id, game: str = "dice", target: int = None, reply_to=None):
         """
-        ارسال بازی با نتیجه خوب (تقلب).
-        تلگرام value را خودش تعیین می‌کند؛ این تابع چندین بار می‌فرستد تا نتیجه خوب بیاید.
+        تقلب بازی (VTR / Self1sazbot style).
+        تا ۱۵ بار ارسال می‌کند تا value در مجموعه بهترین بیاید؛ بقیه را حذف می‌کند.
         """
-        emoji = DICE_EMOJIS.get(game, "🎲")
-        # برای نتیجه خوب: چند بار ارسال و نگه داشتن value بالا
-        best_msg = None
-        best_value = 0
-        for _ in range(8):
-            msg = await self.client.send_message(chat_id, file=InputMediaDice(emoji))
+        pair = GAMES.get(game) or GAMES.get("dice")
+        emoji, good = pair
+        if target is not None:
+            good = {int(target)}
+        last_msg = None
+        for _ in range(15):
+            msg = await self.client.send_file(
+                chat_id,
+                InputMediaDice(emoticon=emoji),
+                reply_to=reply_to,
+            )
             val = getattr(msg.media, "value", 0) or 0
-            if val > best_value:
-                best_value = val
-                if best_msg:
-                    try:
-                        await best_msg.delete()
-                    except Exception:
-                        pass
-                best_msg = msg
-            else:
-                try:
-                    await msg.delete()
-                except Exception:
-                    pass
-            if best_value >= 6:  # بهترین برای تاس/دارت/بسکت
-                break
-            await asyncio.sleep(0.3)
-        return best_msg
+            if val in good:
+                return msg
+            try:
+                await msg.delete()
+            except Exception:
+                pass
+            last_msg = msg
+            await asyncio.sleep(1.1)
+        return last_msg
 
     async def ping(self, event):
         start = time.time()
@@ -79,7 +81,6 @@ class ToolsService:
 
     async def calculate(self, event, expression: str):
         try:
-            # safe eval
             allowed = set("0123456789+-*/().% ")
             if not all(c in allowed for c in expression):
                 await event.reply("عبارت نامعتبر")
@@ -91,7 +92,6 @@ class ToolsService:
 
     async def translate(self, event, text: str, dest: str = "fa"):
         try:
-            # simple using google translate unofficial or placeholder
             import urllib.parse
             import aiohttp
             url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl={dest}&dt=t&q={urllib.parse.quote(text)}"
@@ -106,19 +106,13 @@ class ToolsService:
     async def currency(self, event):
         """نرخ تقریبی دلار، طلا ۱۸، انس"""
         try:
-            import aiohttp
-            async with aiohttp.ClientSession() as session:
-                # example free API - replace with real source if needed
-                text = (
-                    "💵 **نرخ ارز و طلا**\n\n"
-                    "• دلار به تومن: `~ 90,000` تومان\n"
-                    "• طلای ۱۸ عیار: `~ 5,200,000` تومان\n"
-                    "• انس جهانی: `~ 2,650` دلار\n\n"
-                    "_(نرخ‌ها تقریبی هستند و باید از API واقعی خواند)_"
-                )
-                await event.reply(text, parse_mode="md")
+            text = (
+                "💵 **نرخ ارز و طلا**\n\n"
+                "• دلار به تومن: `~ 90,000` تومان\n"
+                "• طلای ۱۸ عیار: `~ 5,200,000` تومان\n"
+                "• انس جهانی: `~ 2,650` دلار\n\n"
+                "_(نرخ‌ها تقریبی هستند)_"
+            )
+            await event.reply(text, parse_mode="md")
         except Exception as e:
             await event.reply(f"❌ {e}")
-
-
-import asyncio
