@@ -1,104 +1,149 @@
 """
-Media Service - download TikTok/Insta, video note
+Media Service - امن‌تر کردن دانلود و مدیریت فایل‌های موقت
 """
-import os
+import asyncio
+import ipaddress
 import logging
+import os
+import socket
+from urllib.parse import urlsplit
+
 from telethon import TelegramClient
 
 logger = logging.getLogger(__name__)
 
 
 class MediaService:
+    MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
+
     def __init__(self, client: TelegramClient):
         self.client = client
         self.download_dir = "downloads"
         os.makedirs(self.download_dir, exist_ok=True)
 
+    async def _validate_url(self, url: str):
+        parsed = urlsplit((url or "").strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("فقط لینک‌های HTTP و HTTPS معتبر هستند")
+        if parsed.username or parsed.password:
+            raise ValueError("لینک دارای اطلاعات ورود پذیرفته نیست")
+
+        host = parsed.hostname.rstrip(".").lower()
+        if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+            raise ValueError("آدرس‌های محلی مجاز نیستند")
+
+        try:
+            addresses = await asyncio.to_thread(socket.getaddrinfo, host, None)
+        except OSError as exc:
+            raise ValueError("دامنه قابل بررسی نیست") from exc
+
+        for item in addresses:
+            address = ipaddress.ip_address(item[4][0])
+            if not address.is_global:
+                raise ValueError("آدرس‌های شبکه داخلی یا غیرعمومی مجاز نیستند")
+        return parsed.geturl()
+
     async def download_from_url(self, url: str, event=None):
         try:
             import yt_dlp
         except ImportError:
-            return False, "yt-dlp not installed"
+            return False, "yt-dlp نصب نشده است"
 
         status_msg = None
-        if event:
-            status_msg = await event.respond("Downloading...")
-
-        ydl_opts = {
-            "outtmpl": os.path.join(self.download_dir, "%(id)s.%(ext)s"),
-            "format": "best[height<=720]/best",
-            "quiet": True,
-            "no_warnings": True,
-            "noplaylist": True,
-        }
-
+        filename = None
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=True)
-                filename = ydl.prepare_filename(info)
+            safe_url = await self._validate_url(url)
+            if event:
+                status_msg = await event.respond("در حال بررسی و دانلود لینک...")
 
+            ydl_opts = {
+                "outtmpl": os.path.join(self.download_dir, "%(id)s.%(ext)s"),
+                "format": "best[height<=720]/best",
+                "quiet": True,
+                "no_warnings": True,
+                "noplaylist": True,
+                "max_filesize": self.MAX_DOWNLOAD_BYTES,
+                "socket_timeout": 15,
+                "retries": 2,
+                "fragment_retries": 2,
+            }
+
+            def _download():
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(safe_url, download=True)
+                    return ydl.prepare_filename(info)
+
+            filename = await asyncio.to_thread(_download)
             if not os.path.exists(filename):
                 base = os.path.splitext(filename)[0]
-                for ext in [".mp4", ".webm", ".mkv", ".mov"]:
+                for ext in (".mp4", ".webm", ".mkv", ".mov", ".m4a", ".mp3"):
                     if os.path.exists(base + ext):
                         filename = base + ext
                         break
 
-            if not os.path.exists(filename):
-                if status_msg:
-                    await status_msg.edit("File not found")
-                return False, "file not found"
+            if not filename or not os.path.isfile(filename):
+                raise FileNotFoundError("فایل دانلودشده پیدا نشد")
+            if os.path.getsize(filename) > self.MAX_DOWNLOAD_BYTES:
+                raise ValueError("حجم فایل از سقف ۱۰۰ مگابایت بیشتر است")
 
-            caption = f"Downloaded from:\n{url[:100]}"
+            caption = f"Downloaded from: {safe_url[:100]}"
             await self.client.send_file(
                 event.chat_id if event else "me",
                 filename,
                 caption=caption,
-                supports_streaming=True
+                supports_streaming=True,
             )
             if status_msg:
-                await status_msg.delete()
-            try:
-                os.remove(filename)
-            except Exception:
-                pass
+                await status_msg.edit("✅ دانلود و ارسال انجام شد")
             return True, "ok"
-        except Exception as e:
-            logger.error(f"Download error: {e}")
+        except Exception as exc:
+            logger.warning("Download failed: %s", exc, exc_info=True)
             if status_msg:
-                await status_msg.edit(f"Error: {str(e)[:200]}")
-            return False, str(e)
+                try:
+                    await status_msg.edit(f"❌ دانلود ناموفق بود: {str(exc)[:180]}")
+                except Exception:
+                    logger.debug("Could not update download status message", exc_info=True)
+            return False, str(exc)
+        finally:
+            if filename and os.path.isfile(filename):
+                try:
+                    os.remove(filename)
+                except OSError:
+                    logger.warning("Could not remove downloaded file: %s", filename)
 
     async def download_replied(self, event):
         if not event.is_reply:
-            return False, "Reply to a media message"
+            return False, "به پیام رسانه‌ای ریپلای کن"
 
         reply = await event.get_reply_message()
         if not reply or not reply.media:
-            return False, "No media"
+            return False, "پیام ریپلای‌شده رسانه ندارد"
 
-        status = await event.respond("Downloading media...")
+        status = await event.respond("در حال دریافت رسانه...")
+        path = None
         try:
             path = await self.client.download_media(reply, file=self.download_dir)
             if not path:
-                await status.edit("Download failed")
-                return False, "failed"
+                raise RuntimeError("دریافت فایل ناموفق بود")
 
             await self.client.send_file(
                 event.chat_id,
                 path,
                 caption="Downloaded media",
-                reply_to=event.id
+                reply_to=event.id,
             )
-            await status.delete()
-            try:
-                os.remove(path)
-            except Exception:
-                pass
+            await status.edit("✅ رسانه ارسال شد")
             return True, "ok"
-        except Exception as e:
-            await status.edit(f"Error: {e}")
-            return False, str(e)
+        except Exception as exc:
+            logger.warning("Reply media download failed: %s", exc, exc_info=True)
+            await status.edit(f"❌ خطا: {str(exc)[:150]}")
+            return False, str(exc)
+        finally:
+            if path and os.path.isfile(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    logger.warning("Could not remove temporary media: %s", path)
 
     async def download_reply(self, event):
         """Backward-compatible alias for the reply download command."""
@@ -110,32 +155,34 @@ class MediaService:
 
     async def to_video_note(self, event):
         if not event.is_reply:
-            return False, "Reply to a video"
+            return False, "به یک ویدیو ریپلای کن"
 
         reply = await event.get_reply_message()
         if not reply or not reply.video:
-            return False, "Not a video"
+            return False, "پیام ریپلای‌شده ویدیو نیست"
 
-        status = await event.respond("Converting to video note...")
+        status = await event.respond("در حال تبدیل به ویدیو گرد...")
+        path = None
         try:
             path = await self.client.download_media(reply, file=self.download_dir)
             if not path:
-                await status.edit("Download failed")
-                return False, "failed"
+                raise RuntimeError("دریافت ویدیو ناموفق بود")
 
             await self.client.send_file(
                 event.chat_id,
                 path,
                 video_note=True,
-                reply_to=event.id
+                reply_to=event.id,
             )
-            await status.delete()
-            try:
-                os.remove(path)
-            except Exception:
-                pass
+            await status.edit("✅ ویدیو گرد ارسال شد")
             return True, "ok"
-        except Exception as e:
-            logger.error(f"Video note error: {e}")
-            await status.edit(f"Error: {str(e)[:150]}")
-            return False, str(e)
+        except Exception as exc:
+            logger.warning("Video note conversion failed: %s", exc, exc_info=True)
+            await status.edit(f"❌ خطا: {str(exc)[:150]}")
+            return False, str(exc)
+        finally:
+            if path and os.path.isfile(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    logger.warning("Could not remove temporary video: %s", path)
