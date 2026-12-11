@@ -73,14 +73,38 @@ async function handlePrivate(m,env){
  if(/^\/rules\b/.test(txt)){const rows=await env.DB.prepare("SELECT keyword FROM selfix_keyword_rules WHERE chat_id=? ORDER BY keyword LIMIT 50").bind(String(chat)).all();await send(env,chat,"قوانین ثبت‌شده:\n"+(rows.results||[]).map(x=>"• "+x.keyword).join("\n"));return;}
  if(txt.startsWith("/calc ")){const expr=txt.slice(6);if(!/^[0-9+\-*/().%\s]+$/.test(expr)||expr.length>100){await send(env,chat,"عبارت ریاضی معتبر نیست.");return;}try{const result=calculateExpression(expr);await send(env,chat,"نتیجه: "+result);}catch{await send(env,chat,"محاسبه انجام نشد.");}return;}
 }
+async function isGroupAdmin(env,chat,user){try{const m=await tg(env,"getChatMember",{chat_id:chat,user_id:user});return m.status==="creator"||m.status==="administrator";}catch{return false;}}
+async function groupCommand(m,env,chat,txt){
+ const cmd=txt.split(/\s+/)[0].split("@")[0].toLowerCase(),arg=txt.slice(txt.indexOf(" ")<0?txt.length:txt.indexOf(" ")+1).trim();
+ const admin=await isGroupAdmin(env,chat,m.from?.id);
+ const adminCommands=["/lock","/unlock","/mute","/unmute","/ban","/unban","/filter","/antispam","/welcome","/tagadmins","/id","/ping"];
+ if(adminCommands.includes(cmd)&&!admin){await send(env,chat,"این فرمان فقط برای مدیران گروه است.");return true;}
+ if(cmd==="/id"){const u=m.reply_to_message?.from||m.from;await send(env,chat,"نام: "+(u.first_name||"—")+"\nشناسه: "+u.id+"\nنام کاربری: "+(u.username?"@"+u.username:"ندارد"));return true;}
+ if(cmd==="/ping"){const t=Date.now();try{await tg(env,"getMe",{});await send(env,chat,"زمان پاسخ API: "+(Date.now()-t)+" ms");}catch{await send(env,chat,"ارتباط با API برقرار نشد.");}return true;}
+ if(cmd==="/lock"||cmd==="/unlock"){const types=["links","username","photos","stickers","gifs","forwards","replies","videos","audio","documents","voice","video_notes"];const type=arg.toLowerCase();if(!types.includes(type)){await send(env,chat,"نوع معتبر: "+types.join("، "));return true;}await setSetting(env,String(chat),"lock_"+type,cmd==="/lock"?"1":"0");await send(env,chat,(cmd==="/lock"?"قفل فعال شد: ":"قفل برداشته شد: ")+type);return true;}
+ if(cmd==="/filter"){const p=arg.split(/\s+/);const action=p.shift();const word=p.join(" ").trim().toLowerCase();let words=(await setting(env,String(chat),"blocked_words","")).split("\n").filter(Boolean);if(action==="add"&&word){if(!words.includes(word))words.push(word);await setSetting(env,String(chat),"blocked_words",words.slice(0,200).join("\n"));await send(env,chat,"واژه به فهرست فیلتر اضافه شد.");}else if(action==="del"&&word){words=words.filter(x=>x!==word);await setSetting(env,String(chat),"blocked_words",words.join("\n"));await send(env,chat,"واژه حذف شد.");}else if(action==="clear"){await setSetting(env,String(chat),"blocked_words","");await send(env,chat,"فهرست فیلتر پاک شد.");}else if(action==="list"){await send(env,chat,words.length?words.join("\n"):"فهرست خالی است.");}else await send(env,chat,"استفاده: /filter add واژه | /filter del واژه | /filter list | /filter clear");return true;}
+ if(cmd==="/antispam"||cmd==="/welcome"){if(!["on","off"].includes(arg)){await send(env,chat,"مقدار باید on یا off باشد.");return true;}await setSetting(env,String(chat),cmd==="/antispam"?"anti_spam":"welcome",arg==="on"?"1":"0");await send(env,chat,"تنظیم ذخیره شد.");return true;}
+ if(cmd==="/tagadmins"){try{const admins=await tg(env,"getChatAdministrators",{chat_id:chat});const names=admins.slice(0,30).map(x=>(x.user.first_name||"مدیر")+(x.user.username?" (@"+x.user.username+")":""));await send(env,chat,"مدیران گروه:\n"+names.join("\n"));}catch{await send(env,chat,"فهرست مدیران قابل دریافت نیست.");}return true;}
+ if(["/mute","/unmute","/ban","/unban"].includes(cmd)){const target=m.reply_to_message?.from;if(!target){await send(env,chat,"برای این فرمان باید به پیام کاربر ریپلای کنی.");return true;}if(target.is_bot){await send(env,chat,"این عملیات برای حساب ربات اجرا نمی‌شود.");return true;}try{if(cmd==="/ban")await tg(env,"banChatMember",{chat_id:chat,user_id:target.id});else if(cmd==="/unban")await tg(env,"unbanChatMember",{chat_id:chat,user_id:target.id,only_if_banned:true});else if(cmd==="/mute")await tg(env,"restrictChatMember",{chat_id:chat,user_id:target.id,permissions:{can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false}});else await tg(env,"restrictChatMember",{chat_id:chat,user_id:target.id,permissions:{can_send_messages:true,can_send_audios:true,can_send_documents:true,can_send_photos:true,can_send_videos:true,can_send_video_notes:true,can_send_voice_notes:true,can_send_polls:true,can_send_other_messages:true,can_add_web_page_previews:true}});await send(env,chat,"عملیات انجام شد.");}catch{await send(env,chat,"عملیات ناموفق بود؛ مجوزهای مدیریتی ربات را بررسی کن.");}return true;}
+ return false;
+}
 async function handleGroup(m,env){
- const chat=m.chat.id,txt=(m.text||"").trim(),key=String(chat);
- const links=await setting(env,"global","anti_links"),spam=await setting(env,"global","anti_spam"),filter=await setting(env,"global","word_filter");
- if(links==="1"&&/(https?:\/\/|t\.me\/|telegram\.me\/)/i.test(txt)){try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}return;}
- if(filter==="1"){const words=(await setting(env,"global","blocked_words","")).split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);if(words.some(w=>w&&txt.toLowerCase().includes(w))){try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}return;}}
- if(spam==="1"&&txt.length>0){const now=Date.now();const previous=await env.DB.prepare("SELECT created_at FROM selfix_group_messages WHERE chat_id=? AND user_id=? ORDER BY created_at DESC LIMIT 1").bind(key,String(m.from?.id||0)).first();await env.DB.prepare("INSERT INTO selfix_group_messages(chat_id,user_id,created_at) VALUES(?,?,?)").bind(key,String(m.from?.id||0),new Date(now).toISOString()).run();if(previous&&now-Date.parse(previous.created_at)<1800){try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}return;}}
- if(m.new_chat_members){const welcome=await setting(env,"global","welcome");if(welcome==="1")await send(env,chat,"خوش آمدید "+m.new_chat_members.map(u=>u.first_name).join("، ")+" 🌱");}
- if(m.left_chat_member&&await setting(env,"global","welcome")==="1")await send(env,chat,"یکی از اعضا گروه را ترک کرد.");
+ const chat=m.chat.id,txt=(m.text||m.caption||"").trim(),key=String(chat);
+ if(txt.startsWith("/")&&await groupCommand(m,env,chat,txt))return;
+ const del=async()=>{try{await tg(env,"deleteMessage",{chat_id:chat,message_id:m.message_id});}catch{}};
+ const locks={links:/(https?:\/\/|t\.me\/|telegram\.me\/)/i.test(txt),username:/@[a-zA-Z0-9_]{5,}/.test(txt),photos:!!m.photo,stickers:!!m.sticker,gifs:!!m.animation,forwards:!!m.forward_origin,replies:!!m.reply_to_message,videos:!!m.video,audio:!!m.audio,documents:!!m.document,voice:!!m.voice,video_notes:!!m.video_note};
+ for(const [kind,hit] of Object.entries(locks)){if(hit&&await setting(env,key,"lock_"+kind,"0")==="1"){await del();return;}}
+ if(await setting(env,key,"anti_links",await setting(env,"global","anti_links"))==="1"&&locks.links){await del();return;}
+ const words=(await setting(env,key,"blocked_words",await setting(env,"global","blocked_words",""))).split(/[\n,]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+ if(words.some(w=>w&&txt.toLowerCase().includes(w))){await del();return;}
+ if(await setting(env,key,"anti_spam",await setting(env,"global","anti_spam"))==="1"&&txt.length>0){
+  const now=Date.now(),uid=String(m.from?.id||0);
+  const recent=await env.DB.prepare("SELECT COUNT(*) AS n FROM selfix_group_messages WHERE chat_id=? AND user_id=? AND created_at>=?").bind(key,uid,new Date(now-5000).toISOString()).first();
+  await env.DB.prepare("INSERT INTO selfix_group_messages(chat_id,user_id,created_at) VALUES(?,?,?)").bind(key,uid,new Date(now).toISOString()).run();
+  if((recent?.n||0)>=5){await del();return;}
+ }
+ if(m.new_chat_members&&await setting(env,key,"welcome",await setting(env,"global","welcome"))==="1")await send(env,chat,"خوش آمدید "+m.new_chat_members.map(u=>u.first_name).join("، ")+" 🌱");
+ if(m.left_chat_member&&await setting(env,key,"welcome",await setting(env,"global","welcome"))==="1")await send(env,chat,"یکی از اعضا گروه را ترک کرد.");
 }
 async function callback(q,env){
  const id=q.id,chat=q.message?.chat?.id,mid=q.message?.message_id,data=q.data||"";
