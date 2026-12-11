@@ -144,6 +144,14 @@ async function handleCallback(update, env) {
     return;
   }
 
+  if (query.message?.chat?.type !== "private") {
+    await telegram(env, "answerCallbackQuery", {
+      callback_query_id: query.id,
+      text: "پنل فقط در گفتگوی خصوصی در دسترس است.",
+      show_alert: true
+    });
+    return;
+  }
   const data = query.data || "";
   const chatId = query.message?.chat?.id;
   const messageId = query.message?.message_id;
@@ -187,11 +195,16 @@ async function handleCallback(update, env) {
     return;
   }
   if (data.startsWith("ai_")) {
-    const provider = ({ ai_gemini: "Gemini", ai_chatgpt: "ChatGPT", ai_deepseek: "DeepSeek" })[data] || "AI";
+    const providers = { ai_gemini: "Gemini", ai_chatgpt: "ChatGPT", ai_deepseek: "DeepSeek" };
+    const provider = providers[data];
+    if (!provider) return;
+    await env.DB.prepare(
+      "INSERT INTO selfix_bot_preferences (owner_id, ai_provider, updated_at) VALUES (?, ?, ?) ON CONFLICT(owner_id) DO UPDATE SET ai_provider=excluded.ai_provider, updated_at=excluded.updated_at"
+    ).bind(String(query.from.id), provider, new Date().toISOString()).run();
     await telegram(env, "editMessageText", {
       chat_id: chatId,
       message_id: messageId,
-      text: `انتخاب ${provider} ثبت شد؛ اتصال اجرایی این سرویس در نسخه Cloudflare هنوز پیکربندی نشده است. کلید API را در پیام تلگرام ارسال نکن.`,
+      text: `انتخاب ${provider} در تنظیمات پنل ذخیره شد؛ اتصال اجرایی این سرویس در نسخه Cloudflare هنوز پیکربندی نشده است. کلید API را در پیام تلگرام ارسال نکن.`,
       reply_markup: backKeyboard("menu_ai")
     });
     return;
