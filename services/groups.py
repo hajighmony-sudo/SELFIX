@@ -78,13 +78,12 @@ class GroupsService:
             result = await session.execute(q)
             return result.scalars().all()
 
-    async def remove_filtered_word(self, user_id: int, word_id: int):
+    async def remove_filtered_word(self, user_id: int, word_id: int, chat_id: int = None):
         async with AsyncSessionLocal() as session:
-            await session.execute(
-                delete(FilteredWord).where(
-                    and_(FilteredWord.id == word_id, FilteredWord.user_id == user_id)
-                )
-            )
+            conditions = [FilteredWord.id == word_id, FilteredWord.user_id == user_id]
+            if chat_id is not None:
+                conditions.append(FilteredWord.chat_id == chat_id)
+            await session.execute(delete(FilteredWord).where(and_(*conditions)))
             await session.commit()
         return True
 
