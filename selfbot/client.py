@@ -540,7 +540,7 @@ class SelfBot:
             await self.media.send_as_video_note(event)
 
         # ---- هوش مصنوعی اختیاری ----
-        @c.on(self.cmd(r"^(?:\\.?هوش|\\.?ai)(?:\\s+(.+))?$"))
+        @c.on(self.cmd(r"^(?:\.?هوش|\.?ai)(?:\s+(.+))?$"))
         async def ai_command(event):
             me = await c.get_me()
             argument = (event.pattern_match.group(1) or "").strip()
@@ -554,8 +554,8 @@ class SelfBot:
                 status = await self.ai.status(me.id)
                 configured = "، ".join(status["configured"]) or "هیچ‌کدام"
                 return await event.edit(
-                    f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\\n"
-                    f"مدل فعال: {status['active_provider'] or 'تنظیم نشده'}\\n"
+                    f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\n"
+                    f"مدل فعال: {status['active_provider'] or 'تنظیم نشده'}\n"
                     f"مدل‌های متصل: {configured}"
                 )
             if argument in {"پاکسازی", "clear"}:
@@ -574,7 +574,7 @@ class SelfBot:
                 prompt = (reply.raw_text or "").strip() if reply else ""
             if not prompt:
                 return await event.edit(
-                    "برای پرسش بنویس: .هوش متن درخواست\\n"
+                    "برای پرسش بنویس: .هوش متن درخواست\n"
                     "دستورات: .هوش وضعیت | .هوش مدل gemini | .هوش پاکسازی | .هوش خاموش"
                 )
             try:
@@ -584,17 +584,17 @@ class SelfBot:
             except Exception as exc:
                 await event.edit("❌ پاسخ هوش مصنوعی دریافت نشد: " + str(exc)[:260])
 
-        @c.on(self.cmd(r"^(?:\\.?متخصص)(?:\\s+(برنامه‌نویسی|برنامه نویسی|کدنویسی|نویسندگی|ترجمه|آموزشی|عمومی|programming|writing|translation|study|general)\\s+(.+))?$"))
+        @c.on(self.cmd(r"^(?:\.?متخصص)(?:\s+(برنامه‌نویسی|برنامه نویسی|کدنویسی|نویسندگی|ترجمه|آموزشی|عمومی|programming|writing|translation|study|general)\s+(.+))?$"))
         async def specialist_command(event):
             role_value = event.pattern_match.group(1)
             prompt = event.pattern_match.group(2)
             if not role_value or not prompt:
                 return await event.edit(
-                    "🧠 متخصص‌ها:\\n"
-                    ".متخصص برنامه‌نویسی درخواستت\\n"
-                    ".متخصص نویسندگی موضوعت\\n"
-                    ".متخصص ترجمه متن و زبان مقصد\\n"
-                    ".متخصص آموزشی سوالت\\n"
+                    "🧠 متخصص‌ها:\n"
+                    ".متخصص برنامه‌نویسی درخواستت\n"
+                    ".متخصص نویسندگی موضوعت\n"
+                    ".متخصص ترجمه متن و زبان مقصد\n"
+                    ".متخصص آموزشی سوالت\n"
                     ".متخصص عمومی درخواستت"
                 )
             role_map = {
