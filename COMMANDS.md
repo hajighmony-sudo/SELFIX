@@ -17,8 +17,6 @@
 | `.ساعت خاموش` | `.clock off` |
 | `.ساعت فرمت ساعت/ثانیه/تاریخ/شمسی/شمسی‌کامل` | `.clock format time/seconds/date/jalali/jalali_seconds` |
 | `.ساعت وضعیت` | `.clock status` |
-| `.اکشن تایپ/ویس/گرد/ویدیوگرد/عکس/ویدیو/سند/استیکر/خاموش` | `.action typing/voice/round/photo/video/doc/sticker/off` |
-| `.فرمت بولد/ایتالیک/زیرخط/خطخورده/مونو/کد/اسپویلر/عادی` | `.format bold/italic/underline/strike/code/spoiler/normal` |
 
 ---
 
@@ -40,6 +38,8 @@
 | `.ریکشن ایموجی 🔥` | `.react emoji 🔥` |
 | `.ریکشن لیست` | `.reactlist` |
 | `.ریکشن حذف ID` / `.ریکشن پاکسازی` | `.reactdel ID` / `.reactclear` |
+| `.اکشن تایپ/ویس/گرد/ویدیوگرد/عکس/ویدیو/سند/استیکر/خاموش` | `.action typing/voice/round/photo/video/doc/sticker/off` |
+| `.فرمت بولد/ایتالیک/زیرخط/خطخورده/مونو/کد/اسپویلر/عادی` | `.format bold/italic/underline/strike/code/spoiler/normal` |
 | `.اکشن تایپ\|\u0648یس\|\u06afرد\|\u0639کس\|\u0648یدیو\|\u0633ند\|\u0627ستیکر\|\u0628ازی\|\u062eاموش` | `.action typing\|voice\|round\|photo\|video\|doc\|sticker\|game\|off` |
 | `.آنلاین روشن` / `.آنلاین خاموش` | `.online on` / `.online off` |
 | `.متن بولد\|\u0627یتالیک\|\u0632یرخط\|\u062eطخورده\|\u0645ونو\|\u0627سپویلر\|\u0646قل\|\u0639ادی` | `.format bold\|italic\|underline\|strike\|mono\|spoiler\|quote\|normal` |
