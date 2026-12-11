@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 class GroupsService:
     def __init__(self, client: TelegramClient):
         self.client = client
-        self.spam_tracker = defaultdict(deque)
+        self.spam_tracker = defaultdict(lambda: deque(maxlen=50))
         self.spam_limits = {}
 
     async def set_anti_spam(
