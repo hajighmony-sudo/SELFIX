@@ -803,6 +803,49 @@ async def _direct_panel_callback(query, context, data: str):
         await query.edit_message_text("قالب فعلی پیام‌های متنی خروجی: " + fmt, reply_markup=_inline(rows))
         return
 
+    if data == "direct:menu:block":
+        rows = [[button("بلاک کاربر", "input:block_user"), button("رفع بلاک", "input:unblock_user")],
+                [button("بازگشت", "back:security")]]
+        await query.edit_message_text(
+            "برای بلاک یا رفع بلاک، نام کاربری یا شناسه عددی را وارد کن. درخواست با نشست حساب شخصی اجرا می‌شود.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:menu:silence":
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(SilenceList).where(
+                SilenceList.user_id == owner_id
+            ).order_by(SilenceList.id.desc()).limit(12))
+            items = list(result.scalars().all())
+        rows = [[button("حذف سکوت " + str(item.target_id), "silence:remove:" + str(item.target_id))] for item in items]
+        rows.extend([
+            [button("افزودن شناسه", "input:silence_add"), button("حذف با شناسه", "input:silence_remove")],
+            [button("پاک‌کردن همه", "silence:clear"), button("بازگشت", "back:security")],
+        ])
+        await query.edit_message_text(
+            "فهرست سکوت:\n" + ("\n".join("• " + str(item.target_id) for item in items) if items else "خالی است."),
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data.startswith("direct:silence:remove:"):
+        target_id = int(data.rsplit(":", 1)[1])
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(SilenceList).where(
+                SilenceList.user_id == owner_id, SilenceList.target_id == target_id
+            ))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:silence")
+        return
+
+    if data == "direct:silence:clear":
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(SilenceList).where(SilenceList.user_id == owner_id))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:silence")
+        return
+
     if data == "direct:menu:guard":
         async with AsyncSessionLocal() as session:
             result = await session.execute(select(ChatGuard).where(ChatGuard.user_id == owner_id))
@@ -1009,6 +1052,10 @@ async def _direct_panel_callback(query, context, data: str):
             "secretary_delay": "تأخیر منشی را به ثانیه (۰ تا ۳۰۰) بفرست.",
             "auto_reply": "پاسخ را به شکل «کلمه = متن پاسخ» بفرست.",
             "react_emoji": "ایموجی واکنش را بفرست.",
+            "block_user": "نام کاربری یا شناسه عددی کاربر را برای بلاک بفرست.",
+            "unblock_user": "نام کاربری یا شناسه عددی کاربر را برای رفع بلاک بفرست.",
+            "silence_add": "شناسه عددی کاربر را برای افزودن به فهرست سکوت بفرست.",
+            "silence_remove": "شناسه عددی کاربر را برای حذف از فهرست سکوت بفرست.",
         }
         await _ask_panel_input(query, context, kind, prompts[kind], chat_id=owner_id)
         return
@@ -1134,6 +1181,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "msg_textformat": "direct:menu:format",
         "msg_online": "direct:menu:online",
         "sec_guard": "direct:menu:guard",
+        "sec_block": "direct:menu:block",
+        "sec_silence": "direct:menu:silence",
         "sec_locks": "direct:menu:locks",
         "menu_group": "direct:menu:groups",
         "menu_media": "direct:menu:media",
