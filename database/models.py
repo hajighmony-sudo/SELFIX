@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Text, DateTime, ForeignKey, BigInteger
+from sqlalchemy import Column, Integer, String, Boolean, Text, DateTime, ForeignKey, BigInteger, UniqueConstraint
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.sql import func
 from datetime import datetime
@@ -153,4 +153,36 @@ class FilteredWord(Base):
     user_id = Column(BigInteger, index=True, nullable=False)
     chat_id = Column(BigInteger, index=True, nullable=True)
     word = Column(String(100), nullable=False)
+    created_at = Column(DateTime, default=func.now())
+
+
+
+class AIProviderKey(Base):
+    """Encrypted provider API keys; plaintext keys are never persisted."""
+
+    __tablename__ = "ai_provider_keys"
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider", name="uq_ai_user_provider"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    provider = Column(String(32), nullable=False)
+    encrypted_api_key = Column(Text, nullable=False)
+    model = Column(String(128), nullable=False)
+    is_active = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
+
+
+class AIChatMessage(Base):
+    """Recent per-chat context for follow-up questions."""
+
+    __tablename__ = "ai_chat_messages"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(BigInteger, index=True, nullable=False)
+    chat_id = Column(BigInteger, index=True, nullable=False)
+    role = Column(String(16), nullable=False)
+    content = Column(Text, nullable=False)
     created_at = Column(DateTime, default=func.now())

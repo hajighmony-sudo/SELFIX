@@ -19,6 +19,8 @@ def main_menu():
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("🤖 هوش مصنوعی ▼", "menu_ai")],
+        [_btn("🧠 متخصص ▼", "menu_specialist")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
@@ -250,3 +252,33 @@ def back_main():
 
 def back_to(callback: str, text: str = "🔙 بازگشت"):
     return InlineKeyboardMarkup([[_btn(text, callback)]])
+
+
+
+def ai_menu():
+    """Provider picker for the selfbot AI integration."""
+    return InlineKeyboardMarkup([
+        [
+            _btn("✨ Gemini", "ai_provider_gemini"),
+            _btn("🟢 ChatGPT", "ai_provider_openai"),
+        ],
+        [
+            _btn("🔷 DeepSeek", "ai_provider_deepseek"),
+            _btn("𝕏 Grok", "ai_provider_grok"),
+        ],
+        [_btn("📊 وضعیت اتصال", "ai_status")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
+
+
+def specialist_menu():
+    """Role presets routed through the selected AI provider."""
+    return InlineKeyboardMarkup([
+        [_btn("💻 برنامه‌نویسی", "specialist_programming")],
+        [_btn("🌐 ترجمه", "specialist_translation")],
+        [_btn("✍️ نویسندگی", "specialist_writing")],
+        [_btn("📚 آموزش", "specialist_teacher")],
+        [_btn("📈 تحلیل", "specialist_analysis")],
+        [_btn("🧠 عمومی", "specialist_general")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
