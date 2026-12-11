@@ -21,6 +21,7 @@ def main_menu():
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
         [_btn("🤖 هوش مصنوعی AI", "menu_ai")],
         [_btn("🧠 متخصص", "menu_specialist")],
+        [_btn("🔌 اتصال حساب / وضعیت نشست", "self_status")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
