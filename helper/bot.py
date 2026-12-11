@@ -262,6 +262,117 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(guide, parse_mode="Markdown")
 
 
+
+async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE, pending: dict):
+    message = update.effective_message
+    owner_id = update.effective_user.id
+    value = (message.text or "").strip()
+    kind = pending.get("kind")
+    chat_id = int(pending.get("chat_id") or owner_id)
+    try:
+        if kind == "secretary_text":
+            if not value or len(value) > 2000:
+                raise ValueError("متن باید بین ۱ تا ۲۰۰۰ نویسه باشد")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(UserSettings).where(UserSettings.user_id == owner_id))
+                setting = result.scalar_one_or_none()
+                if setting is None:
+                    setting = UserSettings(user_id=owner_id)
+                    session.add(setting)
+                setting.secretary_text = value
+                await session.commit()
+            answer = "متن منشی ذخیره شد."
+        elif kind == "secretary_delay":
+            delay = int(value)
+            if not 0 <= delay <= 300:
+                raise ValueError("تأخیر باید بین ۰ تا ۳۰۰ ثانیه باشد")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(UserSettings).where(UserSettings.user_id == owner_id))
+                setting = result.scalar_one_or_none()
+                if setting is None:
+                    setting = UserSettings(user_id=owner_id)
+                    session.add(setting)
+                setting.secretary_delay = delay
+                await session.commit()
+            answer = "تأخیر منشی ذخیره شد."
+        elif kind == "auto_reply":
+            if "=" not in value:
+                raise ValueError("قالب درست: کلمه = پاسخ")
+            keyword, response = (part.strip() for part in value.split("=", 1))
+            if not keyword or not response or len(keyword) > 255 or len(response) > 4096:
+                raise ValueError("کلمه یا پاسخ خالی یا بیش از حد طولانی است")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(AutoReply).where(AutoReply.user_id == owner_id))
+                item = next((x for x in result.scalars().all() if x.keyword.casefold() == keyword.casefold()), None)
+                if item is None:
+                    session.add(AutoReply(user_id=owner_id, keyword=keyword, reply_text=response, match_type="contains", enabled=True))
+                else:
+                    item.reply_text = response
+                    item.enabled = True
+                await session.commit()
+            answer = "پاسخ خودکار ذخیره شد."
+        elif kind == "react_emoji":
+            if not value or len(value) > 50:
+                raise ValueError("ایموجی معتبر وارد کن")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(AutoReact).where(AutoReact.user_id == owner_id, AutoReact.emoji == value))
+                item = result.scalar_one_or_none()
+                if item is None:
+                    session.add(AutoReact(user_id=owner_id, emoji=value, enabled=True))
+                else:
+                    item.enabled = True
+                await session.commit()
+            answer = "ایموجی واکنش ذخیره شد."
+        elif kind == "group_filter_word":
+            if not value or len(value) > 100:
+                raise ValueError("واژه باید بین ۱ تا ۱۰۰ نویسه باشد")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(FilteredWord).where(
+                    FilteredWord.user_id == owner_id, FilteredWord.chat_id == chat_id,
+                    FilteredWord.word == value.casefold()
+                ))
+                if result.scalar_one_or_none() is None:
+                    session.add(FilteredWord(user_id=owner_id, chat_id=chat_id, word=value.casefold()))
+                await session.commit()
+            answer = "واژه به فیلتر گروه اضافه شد."
+        elif kind == "group_join_channel":
+            channel = value.replace("https://t.me/", "").replace("http://t.me/", "").strip("@/")
+            if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", channel):
+                raise ValueError("یوزرنیم کانال عمومی معتبر نیست")
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(GroupSettings).where(
+                    GroupSettings.user_id == owner_id, GroupSettings.chat_id == chat_id
+                ))
+                group = result.scalar_one_or_none()
+                if group is None:
+                    group = GroupSettings(user_id=owner_id, chat_id=chat_id)
+                    session.add(group)
+                group.force_join_channel = channel
+                group.force_join = True
+                await session.commit()
+            answer = "کانال عضویت اجباری ثبت شد."
+        elif kind in {"media_url", "media_message_link", "media_video_note_link"}:
+            if len(value) > 2048 or not value.startswith(("https://", "http://")):
+                raise ValueError("لینک HTTP یا HTTPS معتبر وارد کن")
+            if kind != "media_url" and not re.match(r"^https?://(?:www\.)?(?:t\.me|telegram\.me)/", value, re.I):
+                raise ValueError("برای این عملیات لینک پیام تلگرام لازم است")
+            task_type = {"media_url": "media_url_download", "media_message_link": "media_message_link", "media_video_note_link": "media_video_note_link"}[kind]
+            async with AsyncSessionLocal() as session:
+                task = SelfbotTask(owner_id=owner_id, chat_id=chat_id, task_type=task_type, payload=json.dumps({"url": value}, ensure_ascii=False), status="pending")
+                session.add(task)
+                await session.commit()
+                await session.refresh(task)
+            answer = f"درخواست رسانه با شناسه {task.id} به سلف‌بات فرستاده شد."
+        else:
+            raise ValueError("نوع ورودی پنل ناشناخته است")
+        await message.reply_text("✅ " + answer)
+    except (ValueError, TypeError) as exc:
+        await message.reply_text("❌ " + str(exc))
+    except Exception:
+        logger.exception("Panel input failed")
+        await message.reply_text("❌ ثبت تنظیمات انجام نشد.")
+
+
 async def ai_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Accept provider credentials only in the owner's private helper chat."""
     provider = context.user_data.get("awaiting_ai_key")
