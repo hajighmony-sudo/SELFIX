@@ -1931,7 +1931,8 @@ def main():
     application.add_handler(TypeHandler(Update, runtime_gate), group=-1)
     application.add_handler(InlineQueryHandler(inline_panel))
     application.add_handler(CommandHandler("start", start))
-    application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.Regex(r"^\.خاموشی$"), shutdown_command))
+    # Accept the owner's shutdown phrase wherever the bot can receive the message.
+    application.add_handler(MessageHandler(filters.TEXT & filters.Regex(r"^\\.خاموشی$"), shutdown_command))
     application.add_handler(CommandHandler("panel", panel_command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("friends", friends_command))
