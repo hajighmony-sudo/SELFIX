@@ -13,12 +13,13 @@ from helper.login import login_manager
 from helper.keyboards import (
     main_menu, profile_menu, clock_menu, messaging_menu,
     security_menu, locks_menu, group_menu, media_menu, tools_menu,
-    action_menu, cheat_menu, back_main, back_to
+    action_menu, cheat_menu, back_main, back_to, ai_menu, specialist_menu
 )
 from sqlalchemy import select, delete
 from database.db import init_db, AsyncSessionLocal
 from database.models import ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord
 from services.groups import GroupsService
+from services.ai import AIService, PROVIDERS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -109,6 +110,35 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "نکته: مواردی که پنل با برچسب «در حال توسعه» نشان می‌دهد هنوز اجرا نمی‌شوند."
     )
     await update.message.reply_text(guide, parse_mode="Markdown")
+
+
+async def ai_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Accept provider credentials only in the owner's private helper chat."""
+    provider = context.user_data.get("awaiting_ai_key")
+    if not provider:
+        return
+    if not _is_owner(update.effective_user.id):
+        context.user_data.pop("awaiting_ai_key", None)
+        return
+    if update.effective_chat.type != "private":
+        context.user_data.pop("awaiting_ai_key", None)
+        await update.message.reply_text("کلید API فقط در گفتگوی خصوصی ربات پذیرفته می‌شود.")
+        return
+    api_key = (update.message.text or "").strip()
+    try:
+        await AIService().set_provider_key(update.effective_user.id, provider, api_key)
+        await update.message.reply_text(
+            f"✅ اتصال {PROVIDERS[provider]['label']} ذخیره شد. کلید به‌صورت رمزنگاری‌شده نگهداری می‌شود.\n"
+            "اکنون در گفتگوی سلف‌بات از دستور .هوش متن درخواست استفاده کن."
+        )
+    except Exception as exc:
+        await update.message.reply_text("❌ ثبت کلید انجام نشد: " + str(exc)[:220])
+    finally:
+        context.user_data.pop("awaiting_ai_key", None)
+        try:
+            await update.message.delete()
+        except Exception:
+            logger.warning("Could not delete AI credential message", exc_info=True)
 
 
 async def friends_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -336,6 +366,61 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "back_main":
         await query.edit_message_text("🎛 **پنل اصلی**", reply_markup=main_menu(), parse_mode="Markdown")
+    elif data == "menu_ai":
+        await query.edit_message_text(
+            "🤖 **هوش مصنوعی (اختیاری)**\\nیکی از سرویس‌ها را انتخاب کن. برای هر سرویس باید کلید API اختصاصی خودت را وارد کنی. "
+            "کلید فقط در همین گفتگوی خصوصی دریافت، رمزنگاری و سپس پیام ورودی حذف می‌شود.",
+            reply_markup=ai_menu(),
+            parse_mode="Markdown",
+        )
+    elif data.startswith("ai_provider_"):
+        provider = data.removeprefix("ai_provider_")
+        if provider not in PROVIDERS:
+            await query.edit_message_text("مدل ناشناخته است.", reply_markup=ai_menu())
+        else:
+            context.user_data["awaiting_ai_key"] = provider
+            await query.edit_message_text(
+                f"🔑 کلید API سرویس {PROVIDERS[provider]['label']} را در همین گفتگوی خصوصی ارسال کن.\\n"
+                "پس از ذخیره، پیام حاوی کلید حذف می‌شود و کلید در پایگاه داده رمزنگاری خواهد شد. "
+                "کلید را در گروه یا گفتگوی سلف‌بات نفرست.",
+                reply_markup=back_to("menu_ai", "لغو"),
+            )
+    elif data == "ai_status":
+        status = await AIService().status(query.from_user.id)
+        configured = "، ".join(status["configured"]) or "هیچ‌کدام"
+        active = status["active_provider"] or "تنظیم نشده"
+        await query.edit_message_text(
+            f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\\nمدل فعال: {active}\\nمدل‌های متصل: {configured}",
+            reply_markup=ai_menu(),
+        )
+    elif data == "ai_disable":
+        await AIService().set_enabled(query.from_user.id, False)
+        await query.edit_message_text("هوش مصنوعی خاموش شد. کلیدهای ذخیره‌شده حذف نشدند.", reply_markup=ai_menu())
+    elif data == "menu_specialist":
+        await query.edit_message_text(
+            "🧠 **متخصص**\\nیکی از نقش‌ها را انتخاب کن؛ سپس دستور نمایش‌داده‌شده را در گفتگوی سلف‌بات همراه درخواستت بفرست.",
+            reply_markup=specialist_menu(),
+            parse_mode="Markdown",
+        )
+    elif data.startswith("specialist_"):
+        role = data.removeprefix("specialist_")
+        examples = {
+            "programming": ".متخصص برنامه‌نویسی درخواستت",
+            "writing": ".متخصص نویسندگی موضوعت",
+            "translation": ".متخصص ترجمه متن و زبان مقصد",
+            "study": ".متخصص آموزشی سوالت",
+            "general": ".متخصص عمومی درخواستت",
+        }
+        command = examples.get(role)
+        if command:
+            await query.edit_message_text(
+                "این فرمان را در گفتگوی سلف‌بات ارسال کن:\\n" + command +
+                "\\nبرای اجرا باید ابتدا حداقل یک مدل در بخش AI متصل شده باشد.",
+                reply_markup=specialist_menu(),
+            )
+        else:
+            await query.edit_message_text("نقش ناشناخته است.", reply_markup=specialist_menu())
+
     elif data == "menu_profile":
         await query.edit_message_text("👤 **پروفایل**", reply_markup=profile_menu(), parse_mode="Markdown")
     elif data == "profile_clock":
@@ -677,6 +762,7 @@ def main():
     application.add_handler(CommandHandler("forcejoin", forcejoin_panel_command))
     application.add_handler(CommandHandler("filterword", filterword_panel_command))
     application.add_handler(conv)
+    application.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_message))
     application.add_handler(CallbackQueryHandler(button_handler))
     logger.info("Helper Bot started...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
