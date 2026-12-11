@@ -676,7 +676,13 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "self_status":
         session = await login_manager.get_session(query.from_user.id)
         status = "🟢 نشست ذخیره‌شده موجود است" if session else "🔴 نشست ذخیره‌شده‌ای وجود ندارد"
-        await query.edit_message_text(f"🔌 **وضعیت نشست:** {status}\n\nبرای ورود: /login", reply_markup=back_main(), parse_mode="Markdown")
+        api_status = "آماده" if settings.API_ID and settings.API_HASH else "تنظیم نشده"
+        await query.edit_message_text(
+            f"🔌 **وضعیت نشست:** {status}\n"
+            f"⚙️ **تنظیمات ورود شخصی:** {api_status}\n\n"
+            "برای شروع اتصال شماره: /login",
+            reply_markup=back_main(), parse_mode="Markdown"
+        )
     else:
         await query.edit_message_text("🚧 این گزینه هنوز handler اجرایی ندارد.", reply_markup=back_main())
 
@@ -685,9 +691,23 @@ async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
         await update.message.reply_text("⛔️ دسترسی ندارید.")
         return ConversationHandler.END
-    await update.message.reply_text("📱 شماره تلفن را با کد کشور وارد کن\nمثال: `+989123456789`\n\n/cancel", parse_mode="Markdown")
+    if update.effective_chat.type != "private":
+        await update.message.reply_text("برای امنیت، ورود فقط در گفتگوی خصوصی ربات انجام می‌شود.")
+        return ConversationHandler.END
+    if not settings.API_ID or not settings.API_HASH:
+        await update.message.reply_text(
+            "⚙️ ربات آماده است، اما اتصال حساب شخصی هنوز پیکربندی نشده.\n"
+            "برای ورود با شماره، API_ID و API_HASH باید در فایل .env سرور تنظیم شوند.\n"
+            "این مقادیر را در چت ارسال نکن."
+        )
+        return ConversationHandler.END
+    await update.message.reply_text(
+        "📱 شماره را با کد کشور وارد کن؛ فقط در همین گفتگوی خصوصی.\n"
+        "هشدار: کد ورود و رمز دومرحله‌ای اطلاعات حساس‌اند و به سرور ربات می‌رسند. "
+        "فقط در صورتی ادامه بده که سرور و مدیر آن کاملاً مورد اعتماد تو هستند.\n\n"
+        "برای لغو: /cancel"
+    )
     return PHONE
-
 
 async def login_phone(update: Update, context: ContextTypes.DEFAULT_TYPE):
     phone = update.message.text.strip()
