@@ -2152,24 +2152,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     elif data.startswith("cheat_"):
         await _direct_panel_callback(query, context, "direct:" + data)
-    elif data.startswith("cheat_legacy_"):
-        game_commands = {
-            "cheat_basket": ".بسکتبال",
-            "cheat_football": ".فوتبال",
-            "cheat_bowling": ".بولینگ",
-            "cheat_dice": ".تاس",
-            "cheat_dart": ".دارت",
-        }
-        command = game_commands.get(data)
-        if command:
-            await query.edit_message_text(
-                "برای اجرای یک نوبت بازی، این دستور را در گفتگوی سلف‌بات بفرست:\n"
-                + command
-                + "\nنتیجه تصادفی است و قابل انتخاب یا تضمین نیست.",
-                reply_markup=cheat_menu(),
-            )
-        else:
-            await query.edit_message_text("بازی ناشناخته است.", reply_markup=cheat_menu())
 
     elif data == "menu_vtr":
         await query.edit_message_text(
@@ -2227,6 +2209,9 @@ async def _complete_qr_login(user_id: int, bot):
 async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not _is_owner(update.effective_user.id):
         await update.effective_message.reply_text("⛔️ دسترسی ندارید.")
+        return
+    if not update.effective_chat or update.effective_chat.type != "private":
+        await update.effective_message.reply_text("برای امنیت حساب، اتصال QR فقط در گفتگوی خصوصی هلپر انجام می‌شود.")
         return
     ok, message, qr_image = await login_manager.start_qr_login(update.effective_user.id)
     if not ok or qr_image is None:
