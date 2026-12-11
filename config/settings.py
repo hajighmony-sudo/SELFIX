@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     # Optional AI: Fernet key used to encrypt provider API keys in SQLite.
     AI_ENCRYPTION_KEY: Optional[str] = None
 
+    # Optional Cloudflare heartbeat; disabled unless URL and token are configured.
+    CLOUDFLARE_API_URL: Optional[str] = None
+    CLOUDFLARE_API_TOKEN: Optional[str] = None
+    CLOUDFLARE_SYNC_INTERVAL_SECONDS: int = 60
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
