@@ -53,22 +53,95 @@ class SelfBot:
             target = event.pattern_match.group(1)
             if not target and event.is_reply:
                 reply = await event.get_reply_message()
-                target = (await reply.get_sender()).id
+                sender = await reply.get_sender()
+                target = sender.id if sender else None
             if not target:
-                return await event.edit("ریپلای کن یا @user/آیدی بده")
-            await self.profile.copy_profile(target)
-            await event.edit("✅ پروفایل کپی شد")
+                return await event.edit("ریپلای کن یا @username/آیدی بده")
+            try:
+                await self.profile.copy_profile(target)
+                await event.edit("✅ اطلاعات پروفایل کپی شد")
+            except Exception as exc:
+                logger.exception("Profile copy failed")
+                await event.edit(f"❌ کپی پروفایل ناموفق بود: {str(exc)[:120]}")
 
-        @c.on(self.cmd(r"^(?:\.?ساعت (روشن|خاموش)|\.?clock (on|off))$"))
+        @c.on(self.cmd(r"^(?:\.?اسم|\.?setname)\s+(.+)$"))
+        async def set_name_cmd(event):
+            try:
+                await self.profile.set_name(event.pattern_match.group(1))
+                await event.edit("✅ اسم پروفایل تغییر کرد")
+            except Exception as exc:
+                await event.edit(f"❌ تغییر اسم ناموفق بود: {str(exc)[:100]}")
+
+        @c.on(self.cmd(r"^(?:\.?بیو|\.?setbio)\s+(.+)$"))
+        async def set_bio_cmd(event):
+            try:
+                await self.profile.set_bio(event.pattern_match.group(1))
+                await event.edit("✅ بیو تغییر کرد")
+            except Exception as exc:
+                await event.edit(f"❌ تغییر بیو ناموفق بود: {str(exc)[:100]}")
+
+        @c.on(self.cmd(r"^(?:\.?لوگو|\.?عکس پروفایل|\.?setphoto)$"))
+        async def set_photo_cmd(event):
+            if not event.is_reply:
+                return await event.edit("برای تغییر عکس، روی یک عکس ریپلای کن و دستور .لوگو را بفرست")
+            reply = await event.get_reply_message()
+            if not reply or not reply.photo:
+                return await event.edit("فقط پیام دارای عکس پشتیبانی می‌شود")
+            path = None
+            try:
+                path = await reply.download_media()
+                if not path:
+                    return await event.edit("❌ دریافت عکس ناموفق بود")
+                await self.profile.set_profile_photo(path)
+                await event.edit("✅ عکس پروفایل تغییر کرد")
+            except Exception as exc:
+                await event.edit(f"❌ تغییر عکس ناموفق بود: {str(exc)[:100]}")
+            finally:
+                if path:
+                    import os
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        logger.warning("Could not remove temporary photo: %s", path)
+
+        @c.on(self.cmd(r"^(?:\.?ساعت\s+(روشن|خاموش)(?:\s+(اسم|بیو|هر دو))?|\.?clock\s+(on|off)(?:\s+(name|bio|both))?)$"))
         async def clock_cmd(event):
             me = await c.get_me()
-            g = event.pattern_match.group(1) or event.pattern_match.group(2)
-            if g in ("روشن", "on"):
-                await self.profile.enable_clock(me.id, in_name=True, in_bio=False)
-                await event.edit("✅ ساعت زنده روشن")
+            action = event.pattern_match.group(1) or event.pattern_match.group(3)
+            mode = event.pattern_match.group(2) or event.pattern_match.group(4)
+            if action in ("روشن", "on"):
+                in_name = mode in (None, "اسم", "هر دو", "name", "both")
+                in_bio = mode in ("بیو", "هر دو", "bio", "both")
+                await self.profile.enable_clock(me.id, in_name=in_name, in_bio=in_bio)
+                await event.edit("✅ ساعت زنده فعال شد")
             else:
                 await self.profile.disable_clock(me.id)
-                await event.edit("⏹ ساعت خاموش")
+                await event.edit("⏹ ساعت خاموش شد و بخش‌های تغییرکرده به حالت قبل برگشت")
+
+        @c.on(self.cmd(r"^(?:\.?ساعت\s+فرمت|\.?clock\s+format)\s+(ساعت|ثانیه|تاریخ|شمسی|شمسی‌کامل|time|seconds|date|jalali|jalali_seconds)$"))
+        async def clock_format_cmd(event):
+            me = await c.get_me()
+            value = event.pattern_match.group(1).lower()
+            mapping = {
+                "ساعت": "time", "ثانیه": "seconds", "تاریخ": "date",
+                "شمسی": "jalali", "شمسی‌کامل": "jalali_seconds",
+            }
+            await self.profile.set_clock_format(me.id, mapping.get(value, value))
+            await event.edit("✅ قالب ساعت ذخیره شد")
+
+        @c.on(self.cmd(r"^(?:\.?ساعت\s+وضعیت|\.?clock\s+status)$"))
+        async def clock_status_cmd(event):
+            me = await c.get_me()
+            status = await self.profile.get_clock_status(me.id)
+            location = "اسم" if status["in_name"] else ""
+            if status["in_bio"]:
+                location = (location + " و " if location else "") + "بیو"
+            await event.edit(
+                "⏰ **وضعیت ساعت**\n"
+                f"فعال: {'بله' if status['enabled'] else 'خیر'}\n"
+                f"محل نمایش: {location or 'هیچ‌کدام'}\n"
+                f"قالب: {status['format']}"
+            )
 
         # ---- منشی / پاسخ ----
         @c.on(self.cmd(r"^(?:\.?منشی (روشن|خاموش)|\.?secretary (on|off))$"))
