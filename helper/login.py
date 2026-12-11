@@ -2,6 +2,7 @@
 Login Manager - لاگین با شماره + کد + ۲FA (بدون API از کاربر)
 """
 import logging
+import platform
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 from telethon.errors import SessionPasswordNeededError, PhoneCodeInvalidError, PhoneNumberInvalidError
@@ -32,6 +33,11 @@ class LoginManager:
                 StringSession(),
                 settings.API_ID,
                 settings.API_HASH,
+                device_model="SELFIX Desktop",
+                system_version=f"{platform.system()} {platform.release()}",
+                app_version="1.0.0",
+                lang_code="fa",
+                system_lang_code="fa",
             )
             await client.connect()
             result = await client.send_code_request(phone)
