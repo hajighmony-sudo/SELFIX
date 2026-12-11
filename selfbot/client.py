@@ -1154,7 +1154,7 @@ class SelfBot:
                     allowed_prefixes = (
                         ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
                         ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
-                        ".تگ ادمین", ".آیدی", ".پینگ", ".devices", ".دستگاه‌ها",
+                        ".تگ ادمین", ".آیدی", ".پینگ", ".devices", ".دستگاه‌ها", ".وضعیت سلف",
                     )
                     if not command.startswith(allowed_prefixes):
                         raise ValueError("فرمان سلف‌بات مجاز نیست")
