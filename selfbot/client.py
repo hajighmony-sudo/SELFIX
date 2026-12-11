@@ -1079,6 +1079,27 @@ class SelfBot:
                     ok, detail = await self.media.video_note_from_message_link(
                         payload.get("url", ""), chat_id=chat_id
                     )
+                elif task_type == "profile_photo":
+                    import base64
+                    import os
+                    import tempfile
+                    encoded = str(payload.get("image_base64", ""))
+                    image_bytes = base64.b64decode(encoded, validate=True)
+                    if not image_bytes or len(image_bytes) > 4 * 1024 * 1024:
+                        raise ValueError("عکس خالی یا بزرگ‌تر از ۴ مگابایت است")
+                    temp_path = None
+                    try:
+                        with tempfile.NamedTemporaryFile(
+                            prefix="selfix-profile-", suffix=".jpg", delete=False
+                        ) as temp_file:
+                            temp_file.write(image_bytes)
+                            temp_path = temp_file.name
+                        await self.profile.set_profile_photo(temp_path)
+                        detail = "عکس پروفایل حساب شخصی تغییر کرد."
+                        ok = True
+                    finally:
+                        if temp_path and os.path.exists(temp_path):
+                            os.remove(temp_path)
                 elif task_type == "selfbot_command":
                     command = str(payload.get("command", "")).strip()
                     allowed_prefixes = (
