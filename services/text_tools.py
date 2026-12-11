@@ -30,7 +30,7 @@ def encode_base64(value: str) -> str:
 def decode_base64(value: str) -> str:
     """Decode strictly validated Base64 and require valid UTF-8 output."""
     value = _validate_text(value)
-    compact = re.sub(r"\\s+", "", value)
+    compact = re.sub(r"\s+", "", value)
     try:
         decoded = base64.b64decode(compact, validate=True).decode("utf-8")
     except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
@@ -52,7 +52,7 @@ def text_statistics(value: str) -> dict:
     return {
         "characters": len(value),
         "characters_without_spaces": sum(not char.isspace() for char in value),
-        "words": len(re.findall(r"\\S+", value)),
+        "words": len(re.findall(r"\S+", value)),
         "lines": len(value.splitlines()) or 1,
     }
 
