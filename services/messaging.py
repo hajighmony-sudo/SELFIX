@@ -306,17 +306,50 @@ class MessagingService:
         except Exception as exc:
             logger.debug("Auto reaction failed: %s", exc)
 
-    # ---------- Fake Actions ----------
+    # ---------- Chat actions ----------
     async def set_action(self, user_id: int, action_type: str):
+        """Persist the action to display briefly when a new message arrives."""
+        action_type = (action_type or "none").strip().lower()
+        if action_type not in ACTION_MAP:
+            raise ValueError("نوع اکشن پشتیبانی نمی‌شود")
         async with AsyncSessionLocal() as session:
             result = await session.execute(select(ActionStatus).where(ActionStatus.user_id == user_id))
-            a = result.scalar_one_or_none()
-            if not a:
-                a = ActionStatus(user_id=user_id)
-                session.add(a)
-            a.action_type = action_type
-            a.enabled = action_type != "none"
+            setting = result.scalar_one_or_none()
+            if setting is None:
+                setting = ActionStatus(user_id=user_id)
+                session.add(setting)
+            setting.action_type = action_type
+            setting.enabled = action_type != "none"
             await session.commit()
+        return action_type
+
+    async def handle_action(self, event):
+        """Execute the selected Telegram chat action for the incoming chat.
+
+        Telegram chat actions are temporary indicators (for example, typing),
+        not messages. Sending one per incoming event avoids an unbounded loop.
+        """
+        if event.out or not event.chat_id:
+            return False
+        me = await self.client.get_me()
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(ActionStatus).where(ActionStatus.user_id == me.id)
+            )
+            setting = result.scalar_one_or_none()
+            action_type = setting.action_type if setting and setting.enabled else "none"
+        action = ACTION_MAP.get(action_type)
+        if action is None or action_type == "none":
+            return False
+        try:
+            await self.client(SetTypingRequest(
+                peer=await event.get_input_chat(),
+                action=action,
+            ))
+            return True
+        except Exception as exc:
+            logger.debug("Telegram chat action %s failed: %s", action_type, type(exc).__name__)
+            return False
 
     async def set_always_online(self, user_id: int, enabled: bool):
         async with AsyncSessionLocal() as session:
