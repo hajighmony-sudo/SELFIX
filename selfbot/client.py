@@ -360,8 +360,8 @@ class SelfBot:
             me = await c.get_me()
             g = event.pattern_match.group(1) or event.pattern_match.group(2)
             en = g in ("روشن", "on")
-            count = int(event.pattern_match.group(3) or 5)
-            window = int(event.pattern_match.group(4) or 6)
+            count = max(2, min(int(event.pattern_match.group(3) or 5), 20))
+            window = max(2, min(int(event.pattern_match.group(4) or 6), 60))
             await self.groups.set_anti_spam(
                 me.id, event.chat_id, en, max_messages=count, window_seconds=window
             )
