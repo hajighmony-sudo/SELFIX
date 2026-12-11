@@ -143,6 +143,28 @@ class LoginManager:
             sd.is_active = True
             await session.commit()
 
+    async def get_active_sessions(self) -> dict[int, str]:
+        """Return decrypted sessions for currently enabled, explicitly authorized users."""
+        from database.models import AuthorizedSelfbotUser
+        from sqlalchemy import or_
+        async with AsyncSessionLocal() as db:
+            rows = (await db.execute(
+                select(SessionData).where(SessionData.is_active.is_(True))
+            )).scalars().all()
+            grants = (await db.execute(
+                select(AuthorizedSelfbotUser.user_id).where(AuthorizedSelfbotUser.enabled.is_(True))
+            )).scalars().all()
+        allowed = {int(settings.OWNER_ID), *(int(value) for value in grants)}
+        active = {}
+        for row in rows:
+            if int(row.user_id) not in allowed or not row.session_string:
+                continue
+            try:
+                active[int(row.user_id)] = self._decrypt_session(row.session_string)
+            except Exception:
+                logger.exception("Could not decrypt session for account %s", row.user_id)
+        return active
+
     async def get_session(self, user_id: int) -> str | None:
         async with AsyncSessionLocal() as session:
             result = await session.execute(
