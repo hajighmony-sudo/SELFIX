@@ -17,6 +17,7 @@ from services.security import SecurityService
 from services.groups import GroupsService
 from services.media import MediaService
 from services.tools import ToolsService
+from services.quick_replies import QuickReplyService
 from services.ai import AIService, SPECIALISTS
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ class SelfBot:
         self.groups = GroupsService(self.client)
         self.media = MediaService(self.client)
         self.tools = ToolsService(self.client)
+        self.quick_replies = QuickReplyService(self.client)
         self.ai = AIService()
 
     def cmd(self, pattern: str):
@@ -650,6 +652,50 @@ class SelfBot:
         async def currency_cmd(event):
             await self.tools.currency(event)
 
+        # ---- پاسخ سریع شخصی (الهام‌گرفته از TelegramSelf؛ تطبیق دقیق و محدود به پی‌وی) ----
+        @c.on(self.cmd(r"^(?:\.?پاسخ سریع افزودن|\.?quickadd)\s+(.+?)\s*=\s*(.+)$"))
+        async def quick_add_cmd(event):
+            me = await c.get_me()
+            keyword, reply_text = event.pattern_match.group(1), event.pattern_match.group(2)
+            try:
+                row = await self.quick_replies.add(me.id, keyword, reply_text)
+                await event.edit(f"✅ پاسخ سریع ثبت شد. شناسه: {row.id}")
+            except ValueError as exc:
+                await event.edit(f"❌ {exc}")
+
+        @c.on(self.cmd(r"^(?:\.?پاسخ سریع لیست|\.?quicklist)$"))
+        async def quick_list_cmd(event):
+            me = await c.get_me()
+            rows = await self.quick_replies.list(me.id)
+            if not rows:
+                return await event.edit("📭 هنوز پاسخ سریعی ثبت نشده است.")
+            lines = [f"{row.id}. {row.keyword} → {row.reply_text[:90]} ({'روشن' if row.enabled else 'خاموش'})" for row in rows]
+            await event.edit("📋 پاسخ‌های سریع\n" + "\n".join(lines))
+
+        @c.on(self.cmd(r"^(?:\.?پاسخ سریع حذف|\.?quickdel)\s+(\d+)$"))
+        async def quick_delete_cmd(event):
+            me = await c.get_me()
+            removed = await self.quick_replies.delete(me.id, int(event.pattern_match.group(1)))
+            await event.edit("✅ پاسخ حذف شد." if removed else "شناسه‌ای با این مقدار پیدا نشد.")
+
+        @c.on(self.cmd(r"^(?:\.?پاسخ سریع پاکسازی|\.?quickclear)$"))
+        async def quick_clear_cmd(event):
+            me = await c.get_me()
+            count = await self.quick_replies.clear(me.id)
+            await event.edit(f"🧹 {count} پاسخ سریع پاک شد.")
+
+        @c.on(self.cmd(r"^(?:\.?پاسخ سریع روشن|\.?quickon)$"))
+        async def quick_enable_cmd(event):
+            me = await c.get_me()
+            count = await self.quick_replies.set_enabled(me.id, True)
+            await event.edit(f"✅ پاسخ‌های سریع فعال شدند ({count} مورد).")
+
+        @c.on(self.cmd(r"^(?:\.?پاسخ سریع خاموش|\.?quickoff)$"))
+        async def quick_disable_cmd(event):
+            me = await c.get_me()
+            count = await self.quick_replies.set_enabled(me.id, False)
+            await event.edit(f"⏸ پاسخ‌های سریع غیرفعال شدند ({count} مورد).")
+
         # ---- تقلب (فقط نتیجهی که می‌خواهی — مثل Self1sazbot) ----
         # .تاس | .تاس ۶ | .تقلب تاس ۴ | .بولینگ | .dice 6
         @c.on(self.cmd(
@@ -756,6 +802,8 @@ class SelfBot:
                     except Exception:
                         logger.debug("Could not delete filtered message", exc_info=True)
                     return
+            if await self.quick_replies.handle_incoming(event, me.id):
+                return
             await self.messaging.handle_auto_seen(event)
             await self.messaging.handle_auto_reply(event)
             await self.messaging.handle_auto_react(event)
