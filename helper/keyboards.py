@@ -188,7 +188,7 @@ def dashboard_menu(is_admin: bool = False):
         [KeyboardButton("📊 وضعیت سلف"), KeyboardButton("📚 راهنما")],
     ]
     if is_admin:
-        rows.insert(0, [KeyboardButton("➕ افزودن کاربر"), KeyboardButton("👥 مدیریت کاربران")])
+        rows.insert(0, [KeyboardButton("➕ افزودن"), KeyboardButton("👥 مدیریت کاربران")])
     return ReplyKeyboardMarkup(
         rows, resize_keyboard=True, is_persistent=True,
         input_field_placeholder="یک بخش از داشبورد را انتخاب کن…",
