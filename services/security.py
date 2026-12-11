@@ -110,6 +110,9 @@ class SecurityService:
             if not lock:
                 return False
             text = event.raw_text or ""
+            if lock.lock_pv and event.is_private:
+                await event.delete()
+                return True
             if lock.lock_link and ("http://" in text or "https://" in text or "t.me/" in text):
                 await event.delete()
                 return True
@@ -168,7 +171,7 @@ class SecurityService:
 
     async def handle_silence(self, event):
         if event.out:
-            return
+            return False
         me = await self.client.get_me()
         silences = await self.list_silence(me.id)
         target_ids = {s.target_id for s in silences}
@@ -176,7 +179,9 @@ class SecurityService:
             try:
                 await event.delete()
             except Exception:
-                pass
+                logger.debug("Could not delete message from silenced sender", exc_info=True)
+            return True
+        return False
 
     # ---------- Spy List (placeholder) ----------
     async def add_spy(self, user_id: int, target_id: int, target_name: str = None):
