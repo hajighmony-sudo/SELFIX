@@ -1,46 +1,36 @@
-# SELFIX Cloudflare control plane
+# SELFIX روی Cloudflare
 
-This is an optional Cloudflare integration. The Telegram Telethon client remains a separate long-running Python process; Cloudflare Workers cannot host that persistent client.
+این مخزن دو کاربرد جداگانه از Cloudflare دارد:
 
-## Resources
+- `selfix-cloud-api`: ثبت heartbeat هسته Python و نگهداری وضعیت آن در D1.
+- `selfix-telegram-bot`: دریافت Webhook ربات تلگرام، نمایش پنل و پاسخ به دستورات پایه بدون نیاز به پردازش دائمی Python.
 
-- Worker: `selfix-cloud-api`
-- D1 database: `selfix-cloud-db` (EU jurisdiction)
-- Worker binding: `DB`
-- Public health endpoint: `/health`
-- Authenticated endpoints: `POST /v1/heartbeat`, `GET /v1/status`
+## استقرار خودکار ربات تلگرام
 
-The Worker stores only the SELFIX version, process state and last heartbeat time. It does not receive Telegram session strings, API hashes, bot tokens, owner IDs, messages or profile data.
+فایل‌های Worker در `cloudflare/telegram/` قرار دارند. GitHub Actions پس از Push روی شاخه `enhance/selfff-stability` آن را روی پلن رایگان Cloudflare مستقر می‌کند و Webhook تلگرام را تنظیم می‌کند.
 
-## Configure the Worker secret
+Secretهای موردنیاز در تنظیمات مخزن GitHub:
 
-In Cloudflare Dashboard, open **Workers & Pages → selfix-cloud-api → Settings → Variables and Secrets**. Add a secret named `SELFIX_API_TOKEN`.
+- `CLOUDFLARE_API_TOKEN`: توکن Cloudflare با دسترسی ویرایش Workers و دسترسی خواندن/نوشتن D1 برای همین حساب.
+- `BOT_TOKEN`: توکن ربات تلگرام.
+- `OWNER_ID`: شناسه عددی مالک ربات.
 
-Generate a strong value locally (do not commit it):
+برای Webhook نیازی به Secret چهارم نیست؛ GitHub Actions در هر استقرار یک مقدار تصادفی می‌سازد، آن را به‌عنوان Secret در Worker قرار می‌دهد و همان مقدار را هنگام ثبت Webhook به تلگرام می‌دهد.
 
-```bash
-python -c "import secrets; print(secrets.token_hex(32))"
-```
+پس از موفقیت Workflow، این آدرس باید پاسخ سلامت بدهد:
 
-Use the same generated value as the Worker secret and as `CLOUDFLARE_API_TOKEN` in your local SELFIX `.env` file. Never publish it or commit it to Git.
+`https://selfix-telegram-bot.b8z9mxe0ui2s.workers.dev/health`
 
-## Configure SELFIX
+در تلگرام به ربات `/start` یا `پنل` بفرست. دستورات پایه `/panel`، `/status` و `/help` نیز پشتیبانی می‌شوند. فقط مالک و فقط در گفتگوی خصوصی اجازه استفاده از پنل دارد.
 
-Add these entries to the local `.env` file:
+## مرزهای فنی مهم
 
-```dotenv
-CLOUDFLARE_API_URL=https://selfix-cloud-api.b8z9mxe0ui2s.workers.dev
-CLOUDFLARE_API_TOKEN=your_generated_token
-CLOUDFLARE_SYNC_INTERVAL_SECONDS=60
-```
+Cloudflare Worker می‌تواند ربات مبتنی بر Bot API را با Webhook اجرا کند؛ اما نمی‌تواند کلاینت Telethon را به‌صورت دائمی اجرا کند یا نشست حساب شخصی را نگه دارد. بنابراین تغییر پروفایل حساب شخصی، سین/ریکشن حساب، منشی حساب شخصی و ورود با شماره در این Worker فعال نیستند. این قابلیت‌ها به `API_ID`، `API_HASH`، نشست کاربر و یک میزبان سازگار با Python نیاز دارند. شماره تلفن جایگزین API_ID و API_HASH نیست.
 
-Restart SELFIX. When both URL and token are configured, it sends a small heartbeat every 60 seconds. If the Cloudflare service is unavailable, the local selfbot continues running.
+بخش AI در پنل Edge فعلاً انتخاب‌گر رابط کاربری است؛ اتصال واقعی Gemini/ChatGPT/DeepSeek باید جداگانه با Secretهای ارائه‌دهنده و محدودیت مصرف پیاده‌سازی شود. کلید API، کد ورود و رمز دومرحله‌ای را در پیام تلگرام ارسال نکن.
 
-## Verify
+## داده‌ها و پلن رایگان
 
-- Open `https://selfix-cloud-api.b8z9mxe0ui2s.workers.dev/health`; expect JSON with `status: ok`.
-- After SELFIX is running with the token configured, `GET /v1/status` with the same Bearer token should report `connected: true`.
+Worker از همان D1 با نام `selfix-cloud-db` استفاده می‌کند و فقط شناسه Updateهای پردازش‌شده را برای جلوگیری از پردازش تکراری نگه می‌دارد. توکن ربات و Secret وب‌هوک فقط در Secretهای Worker ذخیره می‌شوند، نه در کد مخزن.
 
-## Free-tier note
-
-The deployment uses Workers and D1 only. Keep the Cloudflare account on the Free plan. Current published limits include 100,000 Worker requests/day and D1 daily row limits; when limits are reached, requests/queries may fail until reset. Do not enable paid features or upgrade for this integration.
+محدودیت‌های پلن رایگان Cloudflare شامل سقف درخواست Worker و عملیات D1 است؛ عبور از سقف می‌تواند پردازش را تا بازنشانی سهمیه متوقف کند. GitHub Actions برای CI/CD و استقرار است، نه میزبانی دائمی Python.
