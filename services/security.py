@@ -69,7 +69,7 @@ class SecurityService:
                 text = cached.get("text") or "[media/empty]"
                 await self.client.send_message(
                     "me",
-                    f"🛡 **پیام حذف شده**\n\nChat: `{event.chat_id}`\nFrom: `{cached.get('sender_id')}`\n\n{text}",
+                    f"🛡 پیام حذف شده\n\nChat: {event.chat_id}\nFrom: {cached.get('sender_id')}\n\n{text[:3500]}",
                     parse_mode=None,
                 )
 
@@ -86,7 +86,7 @@ class SecurityService:
         new_text = event.raw_text or ""
         await self.client.send_message(
             "me",
-            f"🛡 **پیام ویرایش شده**\n\nChat: `{event.chat_id}`\n\nقبل:\n{old_text}\n\nبعد:\n{new_text}",
+            f"🛡 پیام ویرایش شده\n\nChat: {event.chat_id}\n\nقبل:\n{(old_text or '')[:1700]}\n\nبعد:\n{(new_text or '')[:1700]}",
             parse_mode=None,
         )
         await self.cache_message(event)
