@@ -140,7 +140,10 @@ async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, pay
         raise ValueError("نوع کار پشتیبانی نمی‌شود")
     if task_type == "selfbot_command":
         command = str(payload.get("command", "")).strip()
-        if command != ".devices" and not command.startswith((".anim ", ".selfdestruct ")):
+        allowed_prefixes = (
+            ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت "
+        )
+        if command != ".devices" and not command.startswith(allowed_prefixes):
             raise ValueError("فرمان سلف‌بات مجاز نیست")
     async with AsyncSessionLocal() as session:
         task = SelfbotTask(
