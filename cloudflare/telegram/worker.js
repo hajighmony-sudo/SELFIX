@@ -5,7 +5,7 @@ async function tg(env,method,payload){const r=await fetch("https://api.telegram.
 const b=(text,data,style="primary")=>({text,callback_data:data,style});
 const kb=(rows)=>({inline_keyboard:rows});
 const back=(to="main")=>kb([[b("↩️ بازگشت","nav:"+to,"danger")]]);
-const main=()=>kb([[b("👤 پروفایل ربات","nav:profile"),b("💬 پیام‌رسانی","nav:messaging")],[b("🛡 امنیت گروه","nav:security"),b("👥 مدیریت گروه‌ها","nav:groups")],[b("📥 رسانه و فایل","nav:media"),b("🧰 جعبه ابزار","nav:tools")],[b("🤖 هوش مصنوعی","nav:ai")],[b("ℹ️ راهنما و وضعیت","nav:help")]]);
+const main=()=>kb([[b("👤 پروفایل ربات","nav:profile"),b("💬 پیام‌رسانی","nav:messaging")],[b("🛡 امنیت گروه","nav:security"),b("👥 مدیریت گروه‌ها","nav:groups")],[b("📥 رسانه و فایل","nav:media"),b("🧰 جعبه ابزار","nav:tools")],[b("🤖 هوش مصنوعی","nav:ai")],[b("☁️ مدیریت Cloudflare","nav:cloudflare")],[b("ℹ️ راهنما و وضعیت","nav:help")]]);
 const menus={
  profile:{title:"👤 پروفایل ربات",rows:[[b("🆔 اطلاعات واقعی ربات","profile:info"),b("🕒 زمان سرور","profile:clock")],[b("↩️ بازگشت","nav:main")]],body:"این بخش اطلاعات Bot API را نمایش می‌دهد. تغییر نام، بیو و عکس حساب شخصی فقط از مسیر سلف‌اکانت ممکن است."},
  messaging:{title:"💬 پیام‌رسانی",rows:[[b("🤖 پاسخ خودکار","msg:auto"),b("🕒 منشی / حالت غیبت","msg:away")],[b("🔑 راهنمای پاسخ کلمه‌ای","msg:rules"),b("🧹 پاک‌سازی قوانین","msg:clear")],[b("↩️ بازگشت","nav:main")]],body:"قوانین پاسخ‌گویی با /rule کلمه = پاسخ ساخته می‌شوند. مدیریت پیام‌های خصوصی دیگران فقط در گفتگوهایی ممکن است که پیام به ربات برسد."},
@@ -14,6 +14,7 @@ const menus={
  media:{title:"📥 رسانه و فایل",rows:[[b("📄 راهنمای مشخصات فایل","media:file")],[b("↩️ بازگشت","nav:main")]],body:"فایل یا رسانه را در گفتگوی خصوصی ربات ارسال کن تا نوع، اندازه و مشخصات قابل‌دسترسی نمایش داده شود. این Worker فایل را دانلود یا تبدیل نمی‌کند."},
  tools:{title:"🧰 جعبه ابزار",rows:[[b("🧮 ماشین‌حساب","tool:calc"),b("🔎 شناسه گفتگو","tool:id")],[b("📶 وضعیت واقعی سرویس","tool:status")],[b("📚 جستجوی ویکی‌پدیا","tool:wiki"),b("💱 نرخ ارز مرجع","tool:fx")],[b("₿ قیمت رمزارز","tool:crypto")],[b("↩️ بازگشت","nav:main")]],body:"برای شروع هر ابزار، دکمه آن را بزن و ورودی را در پیام بعدی بفرست. نرخ‌ها فقط از API منبع اعلام‌شده خوانده می‌شوند."},
  ai:{title:"🤖 هوش مصنوعی",rows:[[b("✨ Gemini","ai:gemini"),b("🤖 ChatGPT","ai:openai")],[b("🧠 DeepSeek","ai:deepseek")],[b("💻 متخصص برنامه‌نویسی","ai:role:programming")],[b("✍️ متخصص نویسندگی","ai:role:writing"),b("🌐 متخصص ترجمه","ai:role:translation")],[b("📚 متخصص آموزشی","ai:role:study"),b("🧩 متخصص عمومی","ai:role:general")],[b("↩️ بازگشت","nav:main")]],body:"برای پاسخ واقعی، کلید سرویس‌دهنده باید به‌صورت Secret در Worker تعریف شده باشد. سپس /ai متن پرسش را بفرست. کلید را در تلگرام ارسال نکن."},
+ cloudflare:{title:"☁️ مدیریت Cloudflare",rows:[[b("📡 وضعیت Workerها","cf:workers")],[b("🗄 فهرست دیتابیس‌ها","cf:databases")],[b("🧪 سلامت اتصال D1","cf:health")],[b("↩️ بازگشت","nav:main")]],body:"پنل مدیریتی Cloudflare از API واقعی حساب می‌خواند. عملیات تغییر یا حذف منابع در این نسخه فعال نیست."},
  help:{title:"ℹ️ راهنما و وضعیت",rows:[[b("📶 بررسی اتصال و پایگاه داده","tool:status")],[b("↩️ بازگشت","nav:main")]],body:"فرمان‌ها: /start، /panel، /help، /id، /ping، /calc، /ai، /rule، /rules، /ruledelete، /ruleclear و .خاموشی. روشن‌سازی پس از خاموشی فقط با /start مالک در گفتگوی خصوصی انجام می‌شود."}
 };
 async function panel(env,chatId,messageId=null,title="SELFIX | پنل مدیریت"){
@@ -137,12 +138,51 @@ async function handleGroup(m,env){
  if(m.new_chat_members&&await setting(env,key,"welcome",await setting(env,"global","welcome"))==="1")await send(env,chat,"خوش آمدید "+m.new_chat_members.map(u=>u.first_name).join("، ")+" 🌱");
  if(m.left_chat_member&&await setting(env,key,"welcome",await setting(env,"global","welcome"))==="1")await send(env,chat,"یکی از اعضا گروه را ترک کرد.");
 }
+async function cloudflareApi(env,path){
+ const base=(env.CLOUDFLARE_API_BASE||"https://api.cloudflare.com/client/v4").replace(/\/$/,"");
+ if(!env.CLOUDFLARE_API_TOKEN||!env.CLOUDFLARE_ACCOUNT_ID)throw new Error("Cloudflare secrets are not configured");
+ const response=await fetch(base+path,{headers:{authorization:"Bearer "+env.CLOUDFLARE_API_TOKEN,accept:"application/json"},signal:AbortSignal.timeout(10000)});
+ const body=await response.json().catch(()=>null);
+ if(!response.ok||!body?.success)throw new Error("Cloudflare API request failed");
+ return body.result;
+}
+async function cloudflareWorkers(env){const result=await cloudflareApi(env,"/accounts/"+encodeURIComponent(env.CLOUDFLARE_ACCOUNT_ID)+"/workers/scripts");return Array.isArray(result)?result:[];}
+async function cloudflareDatabases(env){const result=await cloudflareApi(env,"/accounts/"+encodeURIComponent(env.CLOUDFLARE_ACCOUNT_ID)+"/d1/database");return Array.isArray(result)?result:[];}
+async function cloudflareWorkerInfo(env,id){const rows=await cloudflareWorkers(env);return rows.find(x=>String(x.id)===id)||null;}
+async function cloudflareDatabaseInfo(env,id){const rows=await cloudflareDatabases(env);return rows.find(x=>String(x.uuid)===id)||null;}
 async function callback(q,env){
  const id=q.id,chat=q.message?.chat?.id,mid=q.message?.message_id,data=q.data||"";
  if(!await owner(q,env)){await tg(env,"answerCallbackQuery",{callback_query_id:id,text:"دسترسی مجاز نیست.",show_alert:true});return;}
  if(await setting(env,"global","runtime_enabled","1")!=="1"){await tg(env,"answerCallbackQuery",{callback_query_id:id,text:"ربات خاموش است؛ برای روشن‌کردن /start را در گفتگوی خصوصی بفرست.",show_alert:true});return;}
  await tg(env,"answerCallbackQuery",{callback_query_id:id});
  if(data.startsWith("nav:")){const k=data.slice(4);if(k==="main"){await panel(env,chat,mid);return;}await showMenu(env,chat,mid,k);return;}
+ if(data==="cf:workers"){
+  try { const rows=await cloudflareWorkers(env); const buttons=rows.slice(0,20).map(w=>[b((w.id||"Worker")+" · "+String(w.modified_on||"").slice(0,10),"cf:worker:"+String(w.id))]); buttons.push([b("↩️ بازگشت","nav:cloudflare","danger")]); await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"📡 Workerهای واقعی حساب Cloudflare: "+rows.length+" مورد.",reply_markup:kb(buttons)}); }
+  catch { await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"خواندن Workerها ناموفق بود. Secretهای Cloudflare را بررسی کن.",reply_markup:back("cloudflare")}); } return;
+ }
+ if(data==="cf:databases"){
+  try { const rows=await cloudflareDatabases(env); const buttons=rows.slice(0,20).map(d=>[b((d.name||"D1")+" · "+(d.num_tables??"?")+" جدول","cf:db:"+d.uuid)]); buttons.push([b("↩️ بازگشت","nav:cloudflare","danger")]); await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"🗄 دیتابیس‌های D1 واقعی: "+rows.length+" مورد.",reply_markup:kb(buttons)}); }
+  catch { await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"خواندن دیتابیس‌ها ناموفق بود. Secretهای Cloudflare را بررسی کن.",reply_markup:back("cloudflare")}); } return;
+ }
+ if(data==="cf:health"){
+  let result=""; try{await env.DB.prepare("SELECT 1 AS ok").first();result="D1 متصل و پاسخ‌گو است.";}catch{result="اتصال D1 ناموفق است.";}
+  await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"🧪 سلامت سرویس SELFIX
+"+result+"
+زمان UTC: "+new Date().toISOString(),reply_markup:back("cloudflare")});return;
+ }
+ if(data.startsWith("cf:worker:")){
+  try{const id=data.slice(10);const row=await cloudflareWorkerInfo(env,id);await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:row?"Worker: "+row.id+"
+آخرین تغییر: "+(row.modified_on||"نامشخص")+"
+جزئیات نسخه در داشبورد Cloudflare قابل مدیریت است.":"Worker پیدا نشد.",reply_markup:back("cloudflare")});}
+  catch{await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"جزئیات Worker دریافت نشد.",reply_markup:back("cloudflare")});}return;
+ }
+ if(data.startsWith("cf:db:")){
+  try{const id=data.slice(6);const row=await cloudflareDatabaseInfo(env,id);await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:row?"D1 ID: "+id+"
+تعداد جدول‌ها: "+(row.num_tables??"نامشخص")+"
+حجم: "+(row.file_size??"نامشخص")+" بایت
+محل: "+(row.jurisdiction||"پیش‌فرض"):"دیتابیس پیدا نشد.",reply_markup:back("cloudflare")});}
+  catch{await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"جزئیات D1 دریافت نشد.",reply_markup:back("cloudflare")});}return;
+ }
  if(data.startsWith("ai:role:")){const role=data.slice(8);if(!["programming","writing","translation","study","general"].includes(role))return;await setSetting(env,"global","ai_role",role);await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"نقش متخصص روی "+role+" تنظیم شد.\nاکنون /ai متن پرسش را بفرست.",reply_markup:back("ai")});return;}
  if(data.startsWith("ai:")){const p=data.slice(3);if(!["gemini","openai","deepseek"].includes(p))return;await setSetting(env,chat,"ai_provider",p);await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:"ارائه‌دهنده پیش‌فرض روی "+p+" تنظیم شد.\nبرای گفتگو دستور /ai متن پرسش را بفرست. کلید API باید در Secret محیط Worker تعریف شده باشد.",reply_markup:back("ai")});return;}
  if(data.startsWith("msg:")){const action=data.slice(4);if(action==="auto"||action==="away"){const val=await toggle(env,"global",action==="auto"?"auto_reply":"away_mode");await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:(action==="auto"?"پاسخ‌گوی خودکار":"حالت منشی")+" "+(val==="1"?"فعال شد.":"غیرفعال شد.")+"\nقانون‌ها: /rule کلمه = پاسخ و /rules؛ متن غیبت: /awaytext متن",reply_markup:back("messaging")});return;}if(action==="rules"||action==="clear"){if(action==="clear")await env.DB.prepare("DELETE FROM selfix_keyword_rules WHERE chat_id=?").bind("global").run();await tg(env,"editMessageText",{chat_id:chat,message_id:mid,text:action==="clear"?"همه قوانین پاسخ‌گویی پاک شدند.":"برای افزودن قانون در چت بنویس:\n/rule کلمه = پاسخ\nبرای دیدن قوانین: /rules",reply_markup:back("messaging")});return;}}
