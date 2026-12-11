@@ -20,6 +20,12 @@ class LoginManager:
     async def start_login(self, user_id: int, phone: str):
         """شروع لاگین - ارسال کد به شماره"""
         await self.cancel_login(user_id)
+        if not settings.API_ID or not settings.API_HASH:
+            return False, (
+                "⚙️ ورود حساب شخصی هنوز تنظیم نشده است. برای اتصال شماره تلفن، "
+                "API_ID و API_HASH معتبر باید در فایل .env محیط اجرا قرار بگیرند. "
+                "ربات هلپر بدون این دو مقدار هم قابل اجراست."
+            )
         client = None
         try:
             client = TelegramClient(
@@ -45,8 +51,8 @@ class LoginManager:
                     await client.disconnect()
                 except Exception:
                     logger.warning("Could not close failed login client", exc_info=True)
-            logger.error("start_login error: %s", e)
-            return False, f"❌ خطا: {e}"
+            logger.exception("start_login failed")
+            return False, "❌ شروع ورود ناموفق بود. تنظیمات و اتصال شبکه را بررسی کنید."
 
     async def verify_code(self, user_id: int, code: str):
         """تایید کد ورودی"""
@@ -70,8 +76,8 @@ class LoginManager:
         except PhoneCodeInvalidError:
             return False, "❌ کد نادرست است. دوباره تلاش کنید.", None
         except Exception as e:
-            logger.error(f"verify_code error: {e}")
-            return False, f"❌ خطا: {e}", None
+            logger.exception("verify_code failed")
+            return False, "❌ تأیید کد ناموفق بود. دوباره تلاش کنید یا /cancel بزنید.", None
 
     async def verify_password(self, user_id: int, password: str):
         """تایید رمز دو مرحله‌ای"""
@@ -87,8 +93,8 @@ class LoginManager:
             del self._pending[user_id]
             return True, "✅ لاگین با ۲FA موفق! سلف آماده است.", session_string
         except Exception as e:
-            logger.error(f"verify_password error: {e}")
-            return False, f"❌ رمز نادرست یا خطا: {e}", None
+            logger.exception("verify_password failed")
+            return False, "❌ تأیید دومرحله‌ای ناموفق بود. دوباره تلاش کنید یا /cancel بزنید.", None
 
     async def cancel_login(self, user_id: int):
         """Disconnect and discard a pending login without touching saved sessions."""
