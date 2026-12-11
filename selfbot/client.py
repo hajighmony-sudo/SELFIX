@@ -660,7 +660,7 @@ class SelfBot:
 
 
         # ---- ابزارهای متن (محلی و بدون ذخیره‌سازی ورودی) ----
-        @c.on(self.cmd(r"^(?:\\.?base64|\\.?بیس64)\\s+(encode|decode|رمزگذاری|رمزگشایی)\\s+(.+)$"))
+        @c.on(self.cmd(r"^(?:\.?base64|\.?بیس64)\s+(encode|decode|رمزگذاری|رمزگشایی)\s+(.+)$"))
         async def base64_cmd(event):
             mode, value = event.pattern_match.group(1).lower(), event.pattern_match.group(2)
             try:
@@ -669,15 +669,15 @@ class SelfBot:
             except ValueError as exc:
                 await event.edit("❌ " + str(exc), parse_mode=None)
 
-        @c.on(self.cmd(r"^(?:\\.?هش|\\.?hash)\\s+(.+)$"))
+        @c.on(self.cmd(r"^(?:\.?هش|\.?hash)\s+(.+)$"))
         async def hash_cmd(event):
             try:
                 digest = sha256_text(event.pattern_match.group(1))
-                await event.edit("SHA-256:\\n" + digest, parse_mode=None)
+                await event.edit("SHA-256:\n" + digest, parse_mode=None)
             except ValueError as exc:
                 await event.edit("❌ " + str(exc), parse_mode=None)
 
-        @c.on(self.cmd(r"^(?:\\.?آمار متن|\\.?textstats)(?:\\s+(.+))?$"))
+        @c.on(self.cmd(r"^(?:\.?آمار متن|\.?textstats)(?:\s+(.+))?$"))
         async def text_stats_cmd(event):
             value = event.pattern_match.group(1)
             if not value and event.is_reply:
@@ -686,17 +686,17 @@ class SelfBot:
             try:
                 stats = text_statistics(value or "")
                 await event.edit(
-                    "📊 آمار متن\\n"
-                    f"نویسه‌ها: {stats['characters']}\\n"
-                    f"بدون فاصله: {stats['characters_without_spaces']}\\n"
-                    f"کلمه‌ها: {stats['words']}\\n"
+                    "📊 آمار متن\n"
+                    f"نویسه‌ها: {stats['characters']}\n"
+                    f"بدون فاصله: {stats['characters_without_spaces']}\n"
+                    f"کلمه‌ها: {stats['words']}\n"
                     f"خطوط: {stats['lines']}",
                     parse_mode=None,
                 )
             except ValueError as exc:
                 await event.edit("❌ " + str(exc), parse_mode=None)
 
-        @c.on(self.cmd(r"^(?:\\.?json|\\.?جیسون)(?:\\s+(.+))?$"))
+        @c.on(self.cmd(r"^(?:\.?json|\.?جیسون)(?:\s+(.+))?$"))
         async def json_format_cmd(event):
             value = event.pattern_match.group(1)
             if not value and event.is_reply:
