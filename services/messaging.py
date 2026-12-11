@@ -1,0 +1,226 @@
+"""
+Messaging Service - منشی، پاسخ خودکار، سین خودکار، ریکت، اکشن، فرمت متن
+"""
+import asyncio
+import random
+from datetime import datetime, timedelta
+from telethon import TelegramClient, events, functions, types
+from telethon.tl.functions.messages import SetTypingRequest, ReadHistoryRequest
+from telethon.tl.types import SendMessageTypingAction, SendMessageRecordAudioAction, SendMessageRecordVideoAction, SendMessageUploadPhotoAction, SendMessageUploadVideoAction, SendMessageUploadDocumentAction, SendMessageChooseStickerAction, SendMessageGamePlayAction, SendMessageRecordRoundAction, SendMessageCancelAction
+from sqlalchemy import select, delete
+from database.db import AsyncSessionLocal
+from database.models import UserSettings, AutoReply, AutoReact, ActionStatus
+import logging
+
+logger = logging.getLogger(__name__)
+
+ACTION_MAP = {
+    "typing": SendMessageTypingAction(),
+    "record_voice": SendMessageRecordAudioAction(),
+    "record_video": SendMessageRecordVideoAction(),
+    "record_round": SendMessageRecordRoundAction(),
+    "upload_photo": SendMessageUploadPhotoAction(1),
+    "upload_video": SendMessageUploadVideoAction(1),
+    "upload_document": SendMessageUploadDocumentAction(1),
+    "choose_sticker": SendMessageChooseStickerAction(),
+    "game": SendMessageGamePlayAction(),
+    "none": SendMessageCancelAction(),
+}
+
+
+class MessagingService:
+    def __init__(self, client: TelegramClient):
+        self.client = client
+        self._online_task = None
+        self._action_task = None
+        self._running_online = False
+
+    # ---------- Secretary ----------
+    async def set_secretary(self, user_id: int, enabled: bool = None, text: str = None, delay: int = None):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+            s = result.scalar_one_or_none()
+            if not s:
+                s = UserSettings(user_id=user_id)
+                session.add(s)
+            if enabled is not None:
+                s.secretary_enabled = enabled
+            if text is not None:
+                s.secretary_text = text
+            if delay is not None:
+                s.secretary_delay = delay
+            await session.commit()
+            return s
+
+    async def handle_secretary(self, event):
+        if event.is_private and not event.out:
+            me = await self.client.get_me()
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(select(UserSettings).where(UserSettings.user_id == me.id))
+                s = result.scalar_one_or_none()
+                if s and s.secretary_enabled:
+                    await asyncio.sleep(s.secretary_delay or 10)
+                    await event.reply(s.secretary_text or "سلام، فعلاً آنلاین نیستم.")
+
+    # ---------- Auto Reply ----------
+    async def add_auto_reply(self, user_id: int, keyword: str, reply: str, match_type: str = "contains"):
+        async with AsyncSessionLocal() as session:
+            ar = AutoReply(user_id=user_id, keyword=keyword, reply_text=reply, match_type=match_type)
+            session.add(ar)
+            await session.commit()
+            return ar
+
+    async def list_auto_replies(self, user_id: int):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
+            return result.scalars().all()
+
+    async def delete_auto_reply(self, user_id: int, reply_id: int):
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReply).where(AutoReply.id == reply_id, AutoReply.user_id == user_id))
+            await session.commit()
+
+    async def clear_auto_replies(self, user_id: int):
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReply).where(AutoReply.user_id == user_id))
+            await session.commit()
+
+    async def handle_auto_reply(self, event):
+        if event.out:
+            return
+        text = (event.raw_text or "").lower()
+        if not text:
+            return
+        me = await self.client.get_me()
+        replies = await self.list_auto_replies(me.id)
+        for ar in replies:
+            if not ar.enabled:
+                continue
+            kw = ar.keyword.lower()
+            match = False
+            if ar.match_type == "contains" and kw in text:
+                match = True
+            elif ar.match_type == "exact" and text == kw:
+                match = True
+            elif ar.match_type == "startswith" and text.startswith(kw):
+                match = True
+            if match:
+                await event.reply(ar.reply_text)
+                break
+
+    # ---------- Auto Seen ----------
+    async def set_auto_seen(self, user_id: int, enabled: bool):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+            s = result.scalar_one_or_none()
+            if not s:
+                s = UserSettings(user_id=user_id)
+                session.add(s)
+            s.auto_seen_enabled = enabled
+            await session.commit()
+
+    async def handle_auto_seen(self, event):
+        if event.out:
+            return
+        me = await self.client.get_me()
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == me.id))
+            s = result.scalar_one_or_none()
+            if s and s.auto_seen_enabled:
+                try:
+                    await self.client(ReadHistoryRequest(peer=await event.get_input_chat(), max_id=event.id))
+                except Exception:
+                    pass
+
+    # ---------- Auto React ----------
+    async def add_react(self, user_id: int, emoji: str):
+        async with AsyncSessionLocal() as session:
+            r = AutoReact(user_id=user_id, emoji=emoji)
+            session.add(r)
+            await session.commit()
+            return r
+
+    async def list_reacts(self, user_id: int):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReact).where(AutoReact.user_id == user_id))
+            return result.scalars().all()
+
+    async def delete_react(self, user_id: int, react_id: int):
+        async with AsyncSessionLocal() as session:
+            await session.execute(delete(AutoReact).where(AutoReact.id == react_id, AutoReact.user_id == user_id))
+            await session.commit()
+
+    async def handle_auto_react(self, event):
+        if event.out:
+            return
+        me = await self.client.get_me()
+        reacts = await self.list_reacts(me.id)
+        if reacts:
+            emoji = random.choice([r.emoji for r in reacts if r.enabled])
+            try:
+                await event.message.react(emoji)
+            except Exception:
+                pass
+
+    # ---------- Fake Actions ----------
+    async def set_action(self, user_id: int, action_type: str):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(ActionStatus).where(ActionStatus.user_id == user_id))
+            a = result.scalar_one_or_none()
+            if not a:
+                a = ActionStatus(user_id=user_id)
+                session.add(a)
+            a.action_type = action_type
+            a.enabled = action_type != "none"
+            await session.commit()
+
+    async def set_always_online(self, user_id: int, enabled: bool):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+            s = result.scalar_one_or_none()
+            if not s:
+                s = UserSettings(user_id=user_id)
+                session.add(s)
+            s.always_online = enabled
+            await session.commit()
+        if enabled and not self._running_online:
+            self._running_online = True
+            self._online_task = asyncio.create_task(self._online_loop())
+        elif not enabled:
+            self._running_online = False
+            if self._online_task:
+                self._online_task.cancel()
+
+    async def _online_loop(self):
+        while self._running_online:
+            try:
+                await self.client(functions.account.UpdateStatusRequest(offline=False))
+            except Exception:
+                pass
+            await asyncio.sleep(30)
+
+    # ---------- Text Format ----------
+    async def set_text_format(self, user_id: int, fmt: str):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+            s = result.scalar_one_or_none()
+            if not s:
+                s = UserSettings(user_id=user_id)
+                session.add(s)
+            s.text_format = fmt
+            await session.commit()
+
+    def apply_format(self, text: str, fmt: str) -> str:
+        if fmt == "bold":
+            return f"**{text}**"
+        if fmt == "italic":
+            return f"__{text}__"
+        if fmt == "underline":
+            return f"--{text}--"
+        if fmt == "spoiler":
+            return f"||{text}||"
+        if fmt == "code":
+            return f"`{text}`"
+        if fmt == "strike":
+            return f"~~{text}~~"
+        return text
