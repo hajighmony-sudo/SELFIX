@@ -1069,6 +1069,8 @@ class SelfBot:
                     task.cancel()
             if tasks:
                 await asyncio.gather(*tasks, return_exceptions=True)
+            await self.profile.pause_runtime()
+            await self.messaging.pause_runtime()
 
 
 async def run_selfbot(session_string: str = None):
