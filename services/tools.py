@@ -1,7 +1,10 @@
 """
 Tools Service - اطلاعات، تقلب بازی، ترجمه، پینگ، ماشین‌حساب، ارز
 """
+import ast
 import asyncio
+import math
+import operator
 import time
 import logging
 from telethon import TelegramClient
@@ -30,6 +33,46 @@ def _to_int(s):
     if s is None:
         return None
     return int(str(s).translate(_FA_DIGITS))
+
+
+_BINARY_OPERATORS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod, ast.Pow: operator.pow,
+}
+_UNARY_OPERATORS = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+
+
+def _safe_calculate(expression: str):
+    """Evaluate basic arithmetic only; never execute Python names or calls."""
+    if not expression or len(expression) > 120:
+        raise ValueError("عبارت خالی یا بیش از حد طولانی است")
+    tree = ast.parse(expression, mode="eval")
+    if sum(1 for _ in ast.walk(tree)) > 64:
+        raise ValueError("عبارت بیش از حد پیچیده است")
+
+    def visit(node):
+        if isinstance(node, ast.Expression):
+            return visit(node.body)
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            value = node.value
+        elif isinstance(node, ast.BinOp) and type(node.op) in _BINARY_OPERATORS:
+            left, right = visit(node.left), visit(node.right)
+            if isinstance(node.op, ast.Pow) and abs(right) > 12:
+                raise ValueError("توان باید بین -12 و 12 باشد")
+            value = _BINARY_OPERATORS[type(node.op)](left, right)
+        elif isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPERATORS:
+            value = _UNARY_OPERATORS[type(node.op)](visit(node.operand))
+        else:
+            raise ValueError("فقط محاسبات عددی پایه مجاز است")
+
+        if isinstance(value, int) and value.bit_length() > 512:
+            raise ValueError("نتیجه بیش از حد بزرگ است")
+        if isinstance(value, float) and (not math.isfinite(value) or abs(value) > 1e100):
+            raise ValueError("نتیجه خارج از محدوده مجاز است")
+        return value
+
+    return visit(tree)
 
 
 class ToolsService:
@@ -104,14 +147,11 @@ class ToolsService:
 
     async def calculate(self, event, expression: str):
         try:
-            allowed = set("0123456789+-*/().% ")
-            if not all(c in allowed for c in expression):
-                await event.reply("عبارت نامعتبر")
-                return
-            result = eval(expression)
+            normalized = expression.translate(_FA_DIGITS).replace("٫", ".").strip()
+            result = _safe_calculate(normalized)
             await event.reply(f"🧮 `{expression}` = **{result}**")
-        except Exception as e:
-            await event.reply(f"❌ خطا: {e}")
+        except (ValueError, SyntaxError, ZeroDivisionError, OverflowError) as exc:
+            await event.reply(f"❌ عبارت نامعتبر: {str(exc)[:120]}")
 
     async def translate(self, event, text: str, dest: str = "fa"):
         try:
