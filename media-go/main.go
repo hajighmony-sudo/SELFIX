@@ -50,6 +50,9 @@ func (s server) videoNote(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid or oversized multipart upload", http.StatusBadRequest)
 		return
 	}
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
 		http.Error(w, "missing file field", http.StatusBadRequest)
