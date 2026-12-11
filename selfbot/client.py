@@ -18,14 +18,6 @@ from services.tools import ToolsService
 
 logger = logging.getLogger(__name__)
 
-# پاترن کمک: نقطه اختیاری + فارسی/انگلیسی
-def P(fa: str, en: str = None):
-    """ساخت پاترن: .fa | .en | fa | en"""
-    parts = [rf"\.{fa}", fa]
-    if en:
-        parts += [rf"\.{en}", en]
-    return r"^(?:" + "|".join(parts) + r")$"
-
 
 class SelfBot:
     def __init__(self, session_string: str = None):
@@ -299,12 +291,51 @@ class SelfBot:
         async def currency_cmd(event):
             await self.tools.currency(event)
 
-        @c.on(self.cmd(r"^(?:\.?تقلب (تاس|فوتبال|بسکتبال|بولینگ|دارت)|\.?(dice|football|basket|bowling|dart))$"))
+        # ---- تقلب (فقط نتیجهی که می‌خواهی — مثل Self1sazbot) ----
+        # .تاس | .تاس ۶ | .تقلب تاس ۴ | .بولینگ | .dice 6
+        @c.on(self.cmd(
+            r"^(?:"
+            r"\.?تقلب\s+(تاس|فوتبال|بسکتبال|بولینگ|دارت)(?:\s+(\d))?|"
+            r"\.?تاس(?:\s+(\d))?|"
+            r"\.?فوتبال(?:\s+(\d))?|"
+            r"\.?بسکتبال(?:\s+(\d))?|"
+            r"\.?بولینگ(?:\s+(\d))?|"
+            r"\.?دارت(?:\s+(\d))?|"
+            r"\.?dice(?:\s+(\d))?|"
+            r"\.?football(?:\s+(\d))?|"
+            r"\.?basket(?:\s+(\d))?|"
+            r"\.?bowling(?:\s+(\d))?|"
+            r"\.?dart(?:\s+(\d))?"
+            r")$"
+        ))
         async def cheat_cmd(event):
-            g = event.pattern_match.group(1) or event.pattern_match.group(2)
-            m = {"تاس": "dice", "فوتبال": "football", "بسکتبال": "basket",
-                 "بولینگ": "bowling", "دارت": "dart"}
-            await self.tools.send_rigged_dice(event.chat_id, m.get(g, g))
+            text = (event.raw_text or "").strip().lstrip(".").strip()
+            # نام بازی + عدد اختیاری
+            m = re.match(
+                r"(?:تقلب\s+)?(تاس|فوتبال|بسکتبال|بولینگ|دارت|dice|football|basket|bowling|dart)(?:\s+(\d))?$",
+                text,
+                re.I,
+            )
+            if not m:
+                return
+            name = m.group(1).lower()
+            target = int(m.group(2)) if m.group(2) else None
+            fa2en = {
+                "تاس": "dice", "فوتبال": "football", "بسکتبال": "basket",
+                "بولینگ": "bowling", "دارت": "dart",
+            }
+            game = fa2en.get(name, name)
+            reply_to = event.reply_to_msg_id
+            try:
+                await event.delete()
+            except Exception:
+                pass
+            await self.tools.send_rigged_dice(
+                event.chat_id,
+                game=game,
+                target=target,
+                reply_to=reply_to,
+            )
 
         # ---- incoming ----
         @c.on(events.NewMessage(incoming=True))
