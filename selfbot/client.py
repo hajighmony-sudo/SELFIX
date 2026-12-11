@@ -48,6 +48,9 @@ class SelfBot:
         self.ai = AIService()
         self.cloudflare_sync = CloudflareSyncService()
         self.cloudflare_task = None
+        self.timer_task = None
+        self.control_task = None
+        self._runtime_paused = False
 
     def cmd(self, pattern: str):
         return events.NewMessage(outgoing=True, pattern=re.compile(pattern, re.S | re.I))
@@ -55,12 +58,18 @@ class SelfBot:
     def register_handlers(self):
         c = self.client
 
+        # ---- دروازه سراسری رویدادها ----
+        # اتصال تلگرام باز می‌ماند تا پس از /start در هلپر، سلف بدون ورود مجدد فعال شود.
+        @c.on(events.NewMessage)
+        async def runtime_guard(event):
+            if not await is_runtime_enabled():
+                raise events.StopPropagation
+
         # ---- خاموشی سراسری ----
-        @c.on(self.cmd(r"^\.خاموشی$"))
+        @c.on(self.cmd(r"^\\.خاموشی$"))
         async def shutdown_handler(event):
-            await event.edit("⛔️ خاموشی سراسری فعال شد؛ ربات و سلف متوقف می‌شوند. برای روشن‌کردن، در ربات هلپر /start را بفرست.")
+            await event.edit("⛔️ خاموشی سراسری فعال شد؛ فعالیت ربات و سلف متوقف شد. برای روشن‌کردن، در ربات هلپر /start را بفرست.")
             await set_runtime_enabled(False)
-            await c.disconnect()
 
         # ---- پنل ----
         @c.on(self.cmd(r"^(?:\.?پنل|\.?panel)$"))
@@ -954,12 +963,36 @@ class SelfBot:
             await self.security.handle_edited(event)
 
     async def run_control_tasks(self, owner_id: int):
-        """Execute durable jobs submitted by the helper bot using the live user session."""
+        """Run helper jobs and supervise background services across global standby."""
         while True:
-            if not await is_runtime_enabled():
-                logger.info("Global shutdown requested; disconnecting selfbot client")
-                await self.client.disconnect()
-                return
+            enabled = await is_runtime_enabled()
+            if not enabled:
+                if not self._runtime_paused:
+                    logger.info("Global shutdown active; pausing selfbot services")
+                    self._runtime_paused = True
+                    await self.profile.pause_runtime()
+                    await self.messaging.pause_runtime()
+                    for attr in ("timer_task", "cloudflare_task"):
+                        task = getattr(self, attr, None)
+                        if task is not None and not task.done():
+                            task.cancel()
+                            await asyncio.gather(task, return_exceptions=True)
+                        setattr(self, attr, None)
+                await asyncio.sleep(1)
+                continue
+
+            if self._runtime_paused:
+                logger.info("Global runtime restored; resuming selfbot services")
+                try:
+                    await self.profile.resume_clock(owner_id)
+                    await self.messaging.resume_automations(owner_id)
+                except Exception:
+                    logger.exception("Could not resume selfbot automations")
+                self.timer_task = asyncio.create_task(self.utility.run_timer_worker())
+                if self.cloudflare_sync.enabled:
+                    self.cloudflare_task = asyncio.create_task(self.cloudflare_sync.run())
+                self._runtime_paused = False
+
             task_id = None
             task_type = None
             chat_id = None
@@ -1045,19 +1078,24 @@ class SelfBot:
         await self.client.start()
         self.register_handlers()
         me = await self.client.get_me()
-        try:
-            await self.profile.resume_clock(me.id)
-        except Exception:
-            logger.exception("Could not resume saved profile clock")
-        try:
-            await self.messaging.resume_automations(me.id)
-        except Exception:
-            logger.exception("Could not resume saved messaging automations")
-        self.timer_task = asyncio.create_task(self.utility.run_timer_worker())
+        enabled = await is_runtime_enabled()
+        self._runtime_paused = not enabled
+        if enabled:
+            try:
+                await self.profile.resume_clock(me.id)
+            except Exception:
+                logger.exception("Could not resume saved profile clock")
+            try:
+                await self.messaging.resume_automations(me.id)
+            except Exception:
+                logger.exception("Could not resume saved messaging automations")
+            self.timer_task = asyncio.create_task(self.utility.run_timer_worker())
+            if self.cloudflare_sync.enabled:
+                self.cloudflare_task = asyncio.create_task(self.cloudflare_sync.run())
+                logger.info("Cloudflare heartbeat enabled")
+        else:
+            logger.info("Global shutdown is already active; selfbot entering standby")
         self.control_task = asyncio.create_task(self.run_control_tasks(me.id))
-        if self.cloudflare_sync.enabled:
-            self.cloudflare_task = asyncio.create_task(self.cloudflare_sync.run())
-            logger.info("Cloudflare heartbeat enabled")
         logger.info("SelfBot started as %s (%s)", me.first_name, me.id)
         print(f"✅ سلف روشن: {me.first_name} | {me.id}")
         try:
