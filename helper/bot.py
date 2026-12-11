@@ -23,9 +23,13 @@ logger = logging.getLogger(__name__)
 PHONE, CODE, PASSWORD = range(3)
 
 
+def _is_owner(user_id):
+    return user_id == settings.OWNER_ID
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if user.id != settings.OWNER_ID:
+    if not _is_owner(user.id):
         await update.message.reply_text("⛔️ شما دسترسی ندارید.")
         return
     await update.message.reply_text(
@@ -36,16 +40,52 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.effective_user.id != settings.OWNER_ID:
+    if not _is_owner(update.effective_user.id):
         return
     await update.message.reply_text("🎛 **پنل اصلی سلف‌بات VTR**", reply_markup=main_menu(), parse_mode="Markdown")
+
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id):
+        return
+    guide = (
+        "📚 **راهنمای دستورات فعال سلف‌بات**\n\n"
+        "👤 **پروفایل**\n"
+        "• .اسم نام جدید | .بیو متن جدید\n"
+        "• ریپلای عکس + .لوگو\n"
+        "• .کپی پروفایل @username یا ریپلای\n"
+        "• .ساعت روشن اسم/بیو/هر دو | .ساعت خاموش\n"
+        "• .ساعت فرمت ساعت/ثانیه/تاریخ/شمسی/شمسی‌کامل | .ساعت وضعیت\n\n"
+        "💬 **پیام‌رسانی**\n"
+        "• .منشی روشن/خاموش | .متن منشی متن | .تایم منشی 10\n"
+        "• .پاسخ کلمه = جواب | .لیست پاسخ | .حذف پاسخ ID\n"
+        "• .نوع پاسخ شامل/دقیق/ابتدا | .پاسخ روشن/خاموش | .پاکسازی پاسخ\n"
+        "• .سین روشن/خاموش | .آنلاین روشن/خاموش\n"
+        "• .ریکشن روشن/خاموش | .ریکشن ایموجی 🔥 | .ریکشن لیست\n"
+        "• .ریکشن حذف ID | .ریکشن پاکسازی | .اکشن typing/voice/round/photo/video/doc/sticker/game/off\n"
+        "• .فرمت بولد/ایتالیک/زیرخط/خطخورده/مونو/اسپویلر/عادی\n\n"
+        "🛡 **امنیت**\n"
+        "• .نگهبان روشن/خاموش | .قفل نوع | .باز نوع\n"
+        "• ریپلای + .بلاک یا .آنبلاک\n"
+        "• ریپلای + .سکوت یا .حذف سکوت | .لیست سکوت | .پاکسازی سکوت\n\n"
+        "👥 **گروه**\n"
+        "• .ضد اسپم روشن 5 6 | .ضد اسپم خاموش\n"
+        "• .فیلتر کلمه | .لیست فیلتر | .حذف فیلتر ID\n"
+        "• .فیلتر روشن/خاموش | .پاکسازی فیلتر | .تگ ادمین\n\n"
+        "📥 **رسانه و ابزار**\n"
+        "• .دانلود https://... یا ریپلای + .دانلود | ریپلای + .ویدیو گرد\n"
+        "• .آیدی | .پینگ | .حساب 2+2 | .ترجمه en سلام | .ارز\n\n"
+        "برای فهرست کامل‌تر: فایل COMMANDS.md\n"
+        "نکته: مواردی که پنل با برچسب «در حال توسعه» نشان می‌دهد هنوز اجرا نمی‌شوند."
+    )
+    await update.message.reply_text(guide, parse_mode="Markdown")
 
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     data = query.data
-    if query.from_user.id != settings.OWNER_ID:
+    if not _is_owner(query.from_user.id):
         await query.edit_message_text("⛔️ دسترسی ندارید.")
         return
 
@@ -73,54 +113,102 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "profile_photo":
         await query.edit_message_text("🎨 در سلف‌بات روی یک عکس ریپلای کن و دستور .لوگو را بفرست", reply_markup=back_to("menu_profile"))
     elif data == "profile_copy":
-        await query.edit_message_text("🕵 دستور را در سلف‌بات بفرست:\n.کپی پروفایل @username یا ریپلای به پیام کاربر", reply_markup=back_to("menu_profile"))
+        await query.edit_message_text("برای کپی اطلاعات عمومی: .کپی پروفایل @username یا ریپلای به پیام کاربر", reply_markup=back_to("menu_profile"))
+
     elif data == "menu_messaging":
         await query.edit_message_text("💬 **پیام‌رسانی**", reply_markup=messaging_menu(), parse_mode="Markdown")
     elif data == "msg_secretary":
-        await query.edit_message_text("🧾 `/secretary on|off`\n`/secretary text ...`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
-    elif data == "msg_autoreply":
-        await query.edit_message_text("💬 `/ar کلمه = جواب`\n`/arlist`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
-    elif data == "msg_autoseen":
-        await query.edit_message_text("👁 `/seen on|off`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
-    elif data == "msg_online":
-        await query.edit_message_text("🟢 `/online on|off`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
-    elif data == "msg_action":
-        await query.edit_message_text("⚡ `/action typing|record_voice|none`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
-    elif data == "msg_textformat":
         await query.edit_message_text(
-            "✍️ قالب‌بندی پیام‌های خروجی (ابتدا انتخاب کن):\n"
-            ".فرمت بولد | ایتالیک | زیرخط | خطخورده | مونو | اسپویلر | عادی\n"
-            "نمونه: .فرمت بولد\n"
-            "برای بازگشت به حالت معمول: .فرمت عادی",
+            "🧾 **منشی خودکار**\n"
+            "روشن/خاموش: .منشی روشن یا .منشی خاموش\n"
+            "تغییر متن: .متن منشی متن دلخواه\n"
+            "تأخیر: .تایم منشی 10",
             reply_markup=back_to("menu_messaging"),
         )
+    elif data == "msg_autoreply":
+        await query.edit_message_text(
+            "💬 **پاسخ خودکار**\n"
+            "افزودن: .پاسخ سلام = علیک\n"
+            "فهرست: .لیست پاسخ\n"
+            "حذف: .حذف پاسخ ID یا کلمه\n"
+            "حالت تطبیق: .نوع پاسخ شامل/دقیق/ابتدا\n"
+            "روشن/خاموش: .پاسخ روشن یا .پاسخ خاموش\n"
+            "پاکسازی: .پاکسازی پاسخ",
+            reply_markup=back_to("menu_messaging"),
+        )
+    elif data == "msg_autoseen":
+        await query.edit_message_text("👁 سین خودکار: .سین روشن یا .سین خاموش", reply_markup=back_to("menu_messaging"))
+    elif data == "msg_autoreact":
+        await query.edit_message_text(
+            "😍 **واکنش خودکار**\n"
+            "روشن/خاموش: .ریکشن روشن یا .ریکشن خاموش\n"
+            "انتخاب ایموجی: .ریکشن ایموجی 🔥\n"
+            "فهرست: .ریکشن لیست\n"
+            "حذف: .ریکشن حذف ID | پاکسازی: .ریکشن پاکسازی",
+            reply_markup=back_to("menu_messaging"),
+        )
+    elif data == "msg_online":
+        await query.edit_message_text("🟢 همیشه آنلاین: .آنلاین روشن یا .آنلاین خاموش", reply_markup=back_to("menu_messaging"))
+    elif data == "msg_action":
+        await query.edit_message_text(
+            "⚡ اکشن: .اکشن typing/voice/round/photo/video/doc/sticker/game/off\n"
+            "برای توقف اکشن از off استفاده کن.",
+            reply_markup=back_to("menu_messaging"),
+        )
+    elif data == "msg_textformat":
+        await query.edit_message_text(
+            "✍️ قالب‌بندی پیام‌های خروجی:\n"
+            ".فرمت بولد | ایتالیک | زیرخط | خطخورده | مونو | اسپویلر | عادی\n"
+            "نمونه: .فرمت بولد\nبرای بازگشت: .فرمت عادی",
+            reply_markup=back_to("menu_messaging"),
+        )
+    elif data == "msg_anim":
+        await query.edit_message_text("🚧 انیمیشن هنوز به منطق اجرایی متصل نشده است.", reply_markup=back_to("menu_messaging"))
+
     elif data == "menu_security":
         await query.edit_message_text("🛡 **امنیت**", reply_markup=security_menu(), parse_mode="Markdown")
     elif data == "sec_guard":
-        await query.edit_message_text("🛡 در سلف‌بات: .نگهبان روشن یا .نگهبان خاموش", reply_markup=back_to("menu_security"))
+        await query.edit_message_text("🛡 نگهبان: .نگهبان روشن یا .نگهبان خاموش", reply_markup=back_to("menu_security"))
     elif data == "sec_locks":
         await query.edit_message_text("🔒 **قفل‌ها**", reply_markup=locks_menu(), parse_mode="Markdown")
     elif data.startswith("lock_"):
-        t = data.replace("lock_", "")
+        lock_names = {
+            "link": "لینک", "username": "یوزرنیم", "photo": "عکس",
+            "reply": "ریپلای", "sticker": "استیکر", "gif": "گیف",
+            "forward": "فوروارد", "pv": "پیوی",
+        }
+        key = data.removeprefix("lock_")
+        name = lock_names.get(key, key)
         await query.edit_message_text(
-            f"برای فعال‌سازی: .قفل {t}\nبرای غیرفعال‌سازی: .باز {t}",
+            f"برای فعال‌سازی: .قفل {name}\nبرای غیرفعال‌سازی: .باز {name}",
             reply_markup=locks_menu(),
         )
     elif data == "sec_block":
-        await query.edit_message_text("⛔ ریپلای + `/block` یا `/unblock`", reply_markup=back_to("menu_security"), parse_mode="Markdown")
+        await query.edit_message_text("⛔ روی پیام کاربر ریپلای کن و .بلاک یا .آنبلاک را بفرست.", reply_markup=back_to("menu_security"))
     elif data == "sec_silence":
-        await query.edit_message_text("🔇 `/silence` (reply)\n`/silencelist`", reply_markup=back_to("menu_security"), parse_mode="Markdown")
+        await query.edit_message_text(
+            "🔇 روی پیام کاربر ریپلای کن و .سکوت را بفرست.\n"
+            "فهرست: .لیست سکوت | پاکسازی: .پاکسازی سکوت\n"
+            "لغو سکوت با ریپلای: .حذف سکوت",
+            reply_markup=back_to("menu_security"),
+        )
     elif data == "sec_spy":
-        await query.edit_message_text("👀 `/spy` (reply)\n`/spylist`", reply_markup=back_to("menu_security"), parse_mode="Markdown")
+        await query.edit_message_text(
+            "این گزینه در نسخه فعلی فقط جایگاه نمایشی دارد و قابلیت نظارت واقعی ندارد. "
+            "برای حفظ حریم خصوصی، پایش مخفیانه افراد پیاده‌سازی نمی‌شود.",
+            reply_markup=back_to("menu_security"),
+        )
+    elif data in {"sec_antilogin", "sec_friend"}:
+        await query.edit_message_text("🚧 این بخش هنوز پیاده‌سازی و به سرویس اجرایی متصل نشده است.", reply_markup=back_to("menu_security"))
+
     elif data == "menu_group":
         await query.edit_message_text("👥 **گروه**", reply_markup=group_menu(), parse_mode="Markdown")
     elif data == "grp_tagadmins":
         await query.edit_message_text("🏷 دستور در سلف‌بات: .تگ ادمین", reply_markup=back_to("menu_group"))
     elif data == "grp_spam":
         await query.edit_message_text(
-            "📢 ضداسپم فقط پیام‌های پشت‌سرهم را محدود می‌کند.\n"
-            "فعال‌سازی: .ضد اسپم روشن 5 6\n"
-            "خاموش‌سازی: .ضد اسپم خاموش",
+            "📢 ضداسپم در نسخه فعلی محدودسازی نرخ پیام است.\n"
+            "فعال‌سازی: .ضد اسپم روشن 5 6\nخاموش‌سازی: .ضد اسپم خاموش",
             reply_markup=back_to("menu_group"),
         )
     elif data == "grp_filter":
@@ -128,19 +216,30 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "🚫 افزودن کلمه: .فیلتر کلمه\n"
             "فهرست: .لیست فیلتر\n"
             "حذف با شناسه: .حذف فیلتر ID\n"
-            "خاموش/روشن: .فیلتر خاموش / .فیلتر روشن",
+            "خاموش/روشن: .فیلتر خاموش / .فیلتر روشن\n"
+            "پاکسازی: .پاکسازی فیلتر",
             reply_markup=back_to("menu_group"),
         )
+    elif data in {"grp_tabchi", "grp_forcejoin", "grp_del", "grp_firstcomment"}:
+        await query.edit_message_text(
+            "🚧 این گزینه هنوز backend اجرایی ندارد و در حال توسعه است؛ "
+            "فعلاً هیچ پیام یا عضویت خودکاری انجام نمی‌دهد.",
+            reply_markup=back_to("menu_group"),
+        )
+
     elif data == "menu_media":
         await query.edit_message_text("📥 **رسانه**", reply_markup=media_menu(), parse_mode="Markdown")
     elif data == "media_dl_url":
-        await query.edit_message_text("⬇️ `/dl https://...`", reply_markup=back_to("menu_media"), parse_mode="Markdown")
+        await query.edit_message_text("⬇️ لینک‌دار: .دانلود https://...\nاز روی ریپلای: روی رسانه ریپلای کن و .دانلود را بفرست.", reply_markup=back_to("menu_media"))
     elif data == "media_videonote":
-        await query.edit_message_text("🎥 ریپلای + `ویدیو گرد`", reply_markup=back_to("menu_media"), parse_mode="Markdown")
+        await query.edit_message_text("🎥 روی ویدیو ریپلای کن و دستور .ویدیو گرد را بفرست.", reply_markup=back_to("menu_media"))
+    elif data in {"media_voice", "media_screen", "media_content"}:
+        await query.edit_message_text("🚧 این ابزار هنوز به پیاده‌سازی اجرایی متصل نشده است.", reply_markup=back_to("menu_media"))
+
     elif data == "menu_tools":
         await query.edit_message_text("🧰 **جعبه ابزار**", reply_markup=tools_menu(), parse_mode="Markdown")
     elif data == "tool_info":
-        await query.edit_message_text("🆔 دستور در سلف‌بات: .آیدی", reply_markup=back_to("menu_tools"))
+        await query.edit_message_text("🆔 دستور در سلف‌بات: .آیدی (برای اطلاعات پیام، روی پیام ریپلای کن)", reply_markup=back_to("menu_tools"))
     elif data == "tool_ping":
         await query.edit_message_text("📶 دستور در سلف‌بات: .پینگ", reply_markup=back_to("menu_tools"))
     elif data == "tool_calc":
@@ -148,27 +247,29 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "tool_translate":
         await query.edit_message_text("🌐 نمونه: .ترجمه en سلام", reply_markup=back_to("menu_tools"))
     elif data == "tool_currency":
-        await query.edit_message_text("💵 دستور در سلف‌بات: .ارز (نرخ‌های فعلی نمونه‌ای هستند)", reply_markup=back_to("menu_tools"))
-    elif data == "tool_dice":
-        await query.edit_message_text("🎲 `/dice`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
-    elif data == "tool_dart":
-        await query.edit_message_text("🎯 `/dart`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
-    elif data == "tool_basket":
-        await query.edit_message_text("🏀 `/basket`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
-    elif data == "tool_football":
-        await query.edit_message_text("⚽ `/football`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
-    elif data == "tool_bowling":
-        await query.edit_message_text("🎳 `/bowling`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
+        await query.edit_message_text("💵 دستور: .ارز — نرخ فعلی در نسخه موجود نمونه‌ای است و نرخ زنده محسوب نمی‌شود.", reply_markup=back_to("menu_tools"))
+    elif data == "tool_search":
+        await query.edit_message_text("🚧 جست‌وجوی وب هنوز در نسخه فعلی پیاده‌سازی نشده است.", reply_markup=back_to("menu_tools"))
+    elif data in {"tool_cheat", "tool_dice", "tool_dart", "tool_basket", "tool_football", "tool_bowling"}:
+        await query.edit_message_text("این گزینه به‌عنوان ابزار قابل اتکا ارائه نمی‌شود؛ نتیجه بازی‌ها تصادفی است و نباید با ارسال و حذف مکرر پیام دست‌کاری شود.", reply_markup=back_to("menu_tools"))
+
+    elif data == "menu_vtr":
+        await query.edit_message_text(
+            "💎 **بخش اختصاصی**\n"
+            "این قسمت در حال حاضر منوی نمایشی است و قابلیت اجرایی مستقلی ندارد. "
+            "تا زمان تکمیل backend، هیچ عملکردی به این گزینه نسبت داده نمی‌شود.",
+            reply_markup=back_main(),
+        )
     elif data == "self_status":
         session = await login_manager.get_session(query.from_user.id)
-        status = "🟢 متصل" if session else "🔴 قطع / لاگین نشده"
-        await query.edit_message_text(f"🔌 **وضعیت:** {status}\n\n/login", reply_markup=back_main(), parse_mode="Markdown")
+        status = "🟢 نشست ذخیره‌شده موجود است" if session else "🔴 نشست ذخیره‌شده‌ای وجود ندارد"
+        await query.edit_message_text(f"🔌 **وضعیت نشست:** {status}\n\nبرای ورود: /login", reply_markup=back_main(), parse_mode="Markdown")
     else:
-        await query.edit_message_text("🚧 در حال توسعه...", reply_markup=back_main())
+        await query.edit_message_text("🚧 این گزینه هنوز handler اجرایی ندارد.", reply_markup=back_main())
 
 
 async def login_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.effective_user.id != settings.OWNER_ID:
+    if not _is_owner(update.effective_user.id):
         await update.message.reply_text("⛔️ دسترسی ندارید.")
         return ConversationHandler.END
     await update.message.reply_text("📱 شماره تلفن را با کد کشور وارد کن\nمثال: `+989123456789`\n\n/cancel", parse_mode="Markdown")
@@ -246,6 +347,7 @@ def main():
     )
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("panel", panel_command))
+    application.add_handler(CommandHandler("help", help_command))
     application.add_handler(conv)
     application.add_handler(CallbackQueryHandler(button_handler))
     logger.info("Helper Bot started...")
