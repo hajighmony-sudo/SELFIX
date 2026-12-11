@@ -161,7 +161,7 @@ async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, pay
         allowed_prefixes = (
             ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
             ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
-            ".تگ ادمین", ".آیدی", ".پینگ",
+            ".تگ ادمین", ".آیدی", ".پینگ", ".وضعیت سلف",
         )
         if command != ".devices" and not command.startswith(allowed_prefixes):
             raise ValueError("فرمان سلف‌بات مجاز نیست")
@@ -353,11 +353,22 @@ async def dashboard_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if value == "📊 وضعیت سلف":
         active = await login_manager.get_session(user.id)
+        if not active:
+            return await message.reply_text(
+                "⚪ هنوز نشست حساب شخصی ثبت نشده است؛ ابتدا «🔗 اتصال سلف» را انجام بده.",
+                reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
+            )
         enabled = await is_runtime_enabled(user.id)
-        connection = "🟢 حساب متصل است." if active else "⚪ حسابی متصل نشده است."
-        runtime = "🟢 سلف این حساب روشن است." if enabled else "⏸ سلف این حساب خاموش است."
+        if not enabled:
+            return await message.reply_text(
+                "⏸ اجرای سلف این حساب خاموش است. برای روشن‌کردن، /start را در گفتگوی خصوصی هلپر بفرست.",
+                reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
+            )
+        task_id = await _enqueue_selfbot_task(
+            user.id, user.id, "selfbot_command", {"command": ".وضعیت سلف"}
+        )
         return await message.reply_text(
-            connection + "\n" + runtime,
+            f"درخواست گزارش زنده ثبت شد (شناسه کار: {task_id}). نتیجه از خود حساب تلگرام در Saved Messages نمایش داده می‌شود.",
             reply_markup=dashboard_menu(is_admin=_is_admin(user.id)),
         )
     if value == "🩺 وضعیت کامل سیستم":
