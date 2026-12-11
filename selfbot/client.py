@@ -413,7 +413,7 @@ class SelfBot:
             except ValueError as exc:
                 await event.edit(f"❌ {exc}")
 
-        @c.on(self.cmd(r"^(?:\\.?هشدار ورود|\\.?loginalert)\\s+(روشن|خاموش|on|off)$"))
+        @c.on(self.cmd(r"^(?:\.?هشدار ورود|\.?loginalert)\s+(روشن|خاموش|on|off)$"))
         async def login_alert_cmd(event):
             me = await c.get_me()
             value = event.pattern_match.group(1)
@@ -661,14 +661,29 @@ class SelfBot:
 
         @c.on(events.Raw)
         async def new_authorization_alert(update):
-            if not isinstance(update, types.UpdateNewAuthorization): return
+            if not isinstance(update, types.UpdateNewAuthorization):
+                return
             try:
-                date_text = update.date.strftime('%Y-%m-%d %H:%M:%S') if update.date else 'نامشخص'
-                device = (getattr(update, 'device', None) or 'نامشخص')[:120]
-                location = (getattr(update, 'location', None) or 'نامشخص')[:120]
-                await c.send_message('me', '🔐 هشدار ورود جدید به حساب تلگرام\nزمان: ' + date_text + '\nدستگاه: ' + device + '\nموقعیت اعلام‌شده: ' + location + '\n\nاگر این ورود متعلق به تو نیست، از Telegram > Settings > Devices نشست ناشناس را خاتمه بده.')
+                me = await c.get_me()
+                if not await self.security.login_alerts_enabled(me.id):
+                    return
+                date_value = getattr(update, "date", None)
+                date_text = date_value.strftime("%Y-%m-%d %H:%M:%S UTC") if date_value else "نامشخص"
+                device = str(getattr(update, "device", None) or "نامشخص")[:120]
+                location = str(getattr(update, "location", None) or "نامشخص")[:120]
+                unconfirmed = bool(getattr(update, "unconfirmed", False))
+                await c.send_message(
+                    "me",
+                    "🔐 هشدار مجوز ورود جدید به حساب تلگرام\\n"
+                    f"زمان: {date_text}\\n"
+                    f"دستگاه: {device}\\n"
+                    f"موقعیت اعلام‌شده: {location}\\n"
+                    f"تأییدنشده: {'بله' if unconfirmed else 'خیر'}\\n\\n"
+                    "اگر این ورود متعلق به تو نیست، از Telegram > Settings > Devices نشست ناشناس را خاتمه بده. "
+                    "این هشدار ورود را مسدود نمی‌کند."
+                )
             except Exception:
-                logger.exception('Could not deliver new authorization alert')
+                logger.exception("Could not deliver new authorization alert")
 
         @c.on(events.MessageDeleted)
         async def deleted(event):
