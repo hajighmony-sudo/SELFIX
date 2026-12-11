@@ -123,3 +123,10 @@
 - `/label friend USER_ID [name]` یا `/label enemy USER_ID [name]`: ثبت یا تغییر برچسب.
 - `/labelremove USER_ID`: حذف برچسب.
 - `/login_alert on|off|status`: کنترل و مشاهده هشدار ورود.
+
+## مدیریت مستقیم گروه از هلپر
+- `/group_status CHAT_ID`: نمایش وضعیت ذخیره‌شده گروه.
+- `/antispam CHAT_ID on MAX_MESSAGES WINDOW_SECONDS` یا `/antispam CHAT_ID off`.
+- `/wordfilter CHAT_ID on|off`.
+- `/forcejoin CHAT_ID on @channel` یا `/forcejoin CHAT_ID off`.
+- `/filterword CHAT_ID add WORD`, `/filterword CHAT_ID list`, `/filterword CHAT_ID delete ID`, `/filterword CHAT_ID clear`.

@@ -17,7 +17,8 @@ from helper.keyboards import (
 )
 from sqlalchemy import select, delete
 from database.db import init_db, AsyncSessionLocal
-from database.models import ContactLabel, LoginAlertSettings
+from database.models import ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord
+from services.groups import GroupsService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -167,6 +168,162 @@ async def login_alert_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         await _set_login_alerts(update.effective_user.id, enabled)
     await update.message.reply_text("هشدار ورود جدید: " + ("روشن" if enabled else "خاموش") +
         "\nاین قابلیت فقط اعلان می‌دهد و ورود را مسدود نمی‌کند.")
+
+
+
+async def _get_group_row(session, user_id: int, chat_id: int):
+    result = await session.execute(select(GroupSettings).where(
+        GroupSettings.user_id == user_id, GroupSettings.chat_id == chat_id))
+    return result.scalar_one_or_none()
+
+
+async def group_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) != 1 or not context.args[0].lstrip("-").isdigit():
+        await update.message.reply_text("قالب: /group_status CHAT_ID")
+        return
+    chat_id = int(context.args[0])
+    async with AsyncSessionLocal() as session:
+        row = await _get_group_row(session, update.effective_user.id, chat_id)
+        cfg_result = await session.execute(select(GroupAntiSpamConfig).where(
+            GroupAntiSpamConfig.user_id == update.effective_user.id,
+            GroupAntiSpamConfig.chat_id == chat_id))
+        cfg = cfg_result.scalar_one_or_none()
+        words_result = await session.execute(select(FilteredWord).where(
+            FilteredWord.user_id == update.effective_user.id,
+            FilteredWord.chat_id == chat_id))
+        words = words_result.scalars().all()
+    if row is None:
+        await update.message.reply_text("برای این گروه هنوز تنظیمی ذخیره نشده است.")
+        return
+    await update.message.reply_text(
+        f"وضعیت گروه {chat_id}\nضداسپم: {'روشن' if row.anti_spam else 'خاموش'} "
+        f"({cfg.max_messages if cfg else 5} پیام / {cfg.window_seconds if cfg else 6} ثانیه)\n"
+        f"عضویت اجباری: {'روشن' if row.force_join else 'خاموش'} "
+        f"({('@' + row.force_join_channel) if row.force_join_channel else 'بدون کانال'})\n"
+        f"فیلتر واژه: {'روشن' if row.word_filter else 'خاموش'}\nواژه‌های ثبت‌شده: {len(words)}"
+    )
+
+
+async def antispam_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) not in {2, 4} or not context.args[0].lstrip("-").isdigit() or context.args[1].lower() not in {"on", "off"}:
+        await update.message.reply_text("قالب: /antispam CHAT_ID on|off [MAX_MESSAGES WINDOW_SECONDS]")
+        return
+    chat_id, enabled = int(context.args[0]), context.args[1].lower() == "on"
+    try:
+        count, window = GroupsService.normalize_anti_spam_limits(
+            context.args[2] if len(context.args) == 4 else 5,
+            context.args[3] if len(context.args) == 4 else 6)
+    except ValueError:
+        await update.message.reply_text("محدوده باید عددی باشد.")
+        return
+    async with AsyncSessionLocal() as session:
+        row = await _get_group_row(session, update.effective_user.id, chat_id)
+        if row is None:
+            row = GroupSettings(user_id=update.effective_user.id, chat_id=chat_id)
+            session.add(row)
+        row.anti_spam = enabled
+        result = await session.execute(select(GroupAntiSpamConfig).where(
+            GroupAntiSpamConfig.user_id == update.effective_user.id,
+            GroupAntiSpamConfig.chat_id == chat_id))
+        cfg = result.scalar_one_or_none()
+        if cfg is None:
+            session.add(GroupAntiSpamConfig(user_id=update.effective_user.id, chat_id=chat_id,
+                                            max_messages=count, window_seconds=window))
+        else:
+            cfg.max_messages, cfg.window_seconds = count, window
+        await session.commit()
+    await update.message.reply_text("ضداسپم " + ("روشن شد" if enabled else "خاموش شد") +
+        (f" — {count} پیام در {window} ثانیه" if enabled else ""))
+
+
+async def wordfilter_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) != 2 or not context.args[0].lstrip("-").isdigit() or context.args[1].lower() not in {"on", "off"}:
+        await update.message.reply_text("قالب: /wordfilter CHAT_ID on|off")
+        return
+    chat_id, enabled = int(context.args[0]), context.args[1].lower() == "on"
+    async with AsyncSessionLocal() as session:
+        row = await _get_group_row(session, update.effective_user.id, chat_id)
+        if row is None:
+            row = GroupSettings(user_id=update.effective_user.id, chat_id=chat_id)
+            session.add(row)
+        row.word_filter = enabled
+        await session.commit()
+    await update.message.reply_text("فیلتر واژه " + ("روشن شد" if enabled else "خاموش شد"))
+
+
+async def forcejoin_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) not in {2, 3} or not context.args[0].lstrip("-").isdigit():
+        await update.message.reply_text("قالب: /forcejoin CHAT_ID on @channel یا /forcejoin CHAT_ID off")
+        return
+    chat_id, mode = int(context.args[0]), context.args[1].lower()
+    if mode not in {"on", "off"} or (mode == "on" and len(context.args) != 3):
+        await update.message.reply_text("قالب: /forcejoin CHAT_ID on @channel یا /forcejoin CHAT_ID off")
+        return
+    channel = None
+    if mode == "on":
+        try:
+            channel = GroupsService.normalize_force_join_channel(context.args[2])
+        except ValueError as exc:
+            await update.message.reply_text(str(exc))
+            return
+    async with AsyncSessionLocal() as session:
+        row = await _get_group_row(session, update.effective_user.id, chat_id)
+        if row is None:
+            row = GroupSettings(user_id=update.effective_user.id, chat_id=chat_id)
+            session.add(row)
+        row.force_join = mode == "on"
+        if channel is not None: row.force_join_channel = channel
+        await session.commit()
+    await update.message.reply_text("عضویت اجباری " + ("روشن شد" if mode == "on" else "خاموش شد"))
+
+
+async def filterword_panel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _is_owner(update.effective_user.id): return
+    if len(context.args) < 2 or not context.args[0].lstrip("-").isdigit():
+        await update.message.reply_text("قالب: /filterword CHAT_ID list|add WORD|delete ID|clear")
+        return
+    chat_id, action = int(context.args[0]), context.args[1].lower()
+    async with AsyncSessionLocal() as session:
+        if action == "list" and len(context.args) == 2:
+            result = await session.execute(select(FilteredWord).where(
+                FilteredWord.user_id == update.effective_user.id, FilteredWord.chat_id == chat_id))
+            rows = result.scalars().all()
+            reply = "\n".join(f"#{row.id} {row.word}" for row in rows) or "فهرست خالی است."
+        elif action == "add" and len(context.args) >= 3:
+            word = " ".join(context.args[2:]).strip().casefold()
+            if not word or len(word) > 100:
+                await update.message.reply_text("واژه باید بین ۱ تا ۱۰۰ نویسه باشد.")
+                return
+            result = await session.execute(select(FilteredWord).where(
+                FilteredWord.user_id == update.effective_user.id,
+                FilteredWord.chat_id == chat_id, FilteredWord.word == word))
+            if result.scalar_one_or_none() is None:
+                session.add(FilteredWord(user_id=update.effective_user.id, chat_id=chat_id, word=word))
+            row = await _get_group_row(session, update.effective_user.id, chat_id)
+            if row is None:
+                row = GroupSettings(user_id=update.effective_user.id, chat_id=chat_id)
+                session.add(row)
+            row.word_filter = True
+            await session.commit()
+            reply = "واژه اضافه شد و فیلتر این گروه روشن شد."
+        elif action == "delete" and len(context.args) == 3 and context.args[2].isdigit():
+            await session.execute(delete(FilteredWord).where(
+                FilteredWord.user_id == update.effective_user.id,
+                FilteredWord.chat_id == chat_id, FilteredWord.id == int(context.args[2])))
+            await session.commit()
+            reply = "واژه حذف شد."
+        elif action == "clear" and len(context.args) == 2:
+            await session.execute(delete(FilteredWord).where(
+                FilteredWord.user_id == update.effective_user.id, FilteredWord.chat_id == chat_id))
+            await session.commit()
+            reply = "فهرست واژه‌های این گروه پاک شد."
+        else:
+            reply = "قالب: /filterword CHAT_ID list|add WORD|delete ID|clear"
+    await update.message.reply_text(reply)
 
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -489,6 +646,11 @@ def main():
     application.add_handler(CommandHandler("label", label_command))
     application.add_handler(CommandHandler("labelremove", label_remove_command))
     application.add_handler(CommandHandler("login_alert", login_alert_command))
+    application.add_handler(CommandHandler("group_status", group_status_command))
+    application.add_handler(CommandHandler("antispam", antispam_panel_command))
+    application.add_handler(CommandHandler("wordfilter", wordfilter_panel_command))
+    application.add_handler(CommandHandler("forcejoin", forcejoin_panel_command))
+    application.add_handler(CommandHandler("filterword", filterword_panel_command))
     application.add_handler(conv)
     application.add_handler(CallbackQueryHandler(button_handler))
     logger.info("Helper Bot started...")
