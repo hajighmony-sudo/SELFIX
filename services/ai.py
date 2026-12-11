@@ -284,7 +284,7 @@ class AIService:
                     )
                     async with http.post(
                         url,
-                        params={"key": api_key},
+                        headers={"x-goog-api-key": api_key},
                         json={
                             "systemInstruction": {"parts": [{"text": system}]},
                             "contents": contents,
