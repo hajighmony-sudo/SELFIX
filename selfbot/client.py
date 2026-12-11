@@ -875,6 +875,16 @@ class SelfBot:
                 return
             me = await c.get_me()
             if event.is_group:
+                # Register chats seen by the connected account so the helper can offer
+                # a real group picker instead of requiring a chat-id command.
+                async with AsyncSessionLocal() as session:
+                    registered = await session.execute(select(GroupSettings).where(
+                        GroupSettings.user_id == me.id,
+                        GroupSettings.chat_id == event.chat_id,
+                    ))
+                    if registered.scalar_one_or_none() is None:
+                        session.add(GroupSettings(user_id=me.id, chat_id=event.chat_id))
+                        await session.commit()
                 if await self.groups.check_force_join(event, me.id):
                     try:
                         await event.delete()
