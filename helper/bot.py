@@ -466,7 +466,7 @@ async def _handle_panel_input(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def ai_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Handle private panel inputs and optional AI provider credentials."""
+    """Handle private panel inputs; never accept API credentials through Telegram."""
     pending = context.user_data.pop("panel_pending", None)
     if pending:
         if not _is_owner(update.effective_user.id) or update.effective_chat.type != "private":
@@ -474,31 +474,18 @@ async def ai_key_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         await _handle_panel_input(update, context, pending)
         return
-    provider = context.user_data.get("awaiting_ai_key")
-    if not provider:
-        return
-    if not _is_owner(update.effective_user.id):
-        context.user_data.pop("awaiting_ai_key", None)
-        return
-    if update.effective_chat.type != "private":
-        context.user_data.pop("awaiting_ai_key", None)
-        await update.message.reply_text("کلید API فقط در گفتگوی خصوصی ربات پذیرفته می‌شود.")
-        return
-    api_key = (update.message.text or "").strip()
-    try:
-        await AIService().set_provider_key(update.effective_user.id, provider, api_key)
-        await update.message.reply_text(
-            f"✅ اتصال {PROVIDERS[provider]['label']} ذخیره شد. کلید به‌صورت رمزنگاری‌شده نگهداری می‌شود.\n"
-            "اکنون در گفتگوی سلف‌بات از دستور .هوش متن درخواست استفاده کن."
+
+    # Clear stale state created by older versions and discard any credential-like message.
+    stale_provider = context.user_data.pop("awaiting_ai_key", None)
+    if stale_provider:
+        await update.effective_message.reply_text(
+            "برای امنیت، کلید API از طریق تلگرام دریافت نمی‌شود. "
+            "آن را فقط در متغیر محیطی خصوصی میزبان تنظیم کن."
         )
-    except Exception as exc:
-        await update.message.reply_text("❌ ثبت کلید انجام نشد: " + str(exc)[:220])
-    finally:
-        context.user_data.pop("awaiting_ai_key", None)
         try:
-            await update.message.delete()
+            await update.effective_message.delete()
         except Exception:
-            logger.warning("Could not delete AI credential message", exc_info=True)
+            logger.warning("Could not delete a stale AI credential message", exc_info=True)
 
 
 async def friends_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1388,13 +1375,25 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if provider not in PROVIDERS:
             await query.edit_message_text("مدل ناشناخته است.", reply_markup=ai_menu())
         else:
-            context.user_data["awaiting_ai_key"] = provider
-            await query.edit_message_text(
-                f"🔑 کلید API سرویس {PROVIDERS[provider]['label']} را در همین گفتگوی خصوصی ارسال کن.\n"
-                "پس از ذخیره، پیام حاوی کلید حذف می‌شود و کلید در پایگاه داده رمزنگاری خواهد شد. "
-                "کلید را در گروه یا گفتگوی سلف‌بات نفرست.",
-                reply_markup=back_to("menu_ai", "لغو"),
-            )
+            try:
+                await AIService().set_active_provider(query.from_user.id, provider)
+                await query.edit_message_text(
+                    f"✅ {PROVIDERS[provider]['label']} انتخاب شد. اکنون از بخش AI درخواستت را اجرا کن.",
+                    reply_markup=ai_menu(),
+                )
+            except Exception:
+                env_names = {
+                    "gemini": "GEMINI_API_KEY",
+                    "chatgpt": "OPENAI_API_KEY",
+                    "deepseek": "DEEPSEEK_API_KEY",
+                    "grok": "XAI_API_KEY",
+                }
+                await query.edit_message_text(
+                    f"برای فعال‌کردن {PROVIDERS[provider]['label']}، مقدار {env_names[provider]} را "
+                    "در فایل .env خصوصی میزبان یا Secret Store قرار بده و سرویس را راه‌اندازی مجدد کن.\n"
+                    "کلید API را داخل تلگرام یا این گفتگو نفرست.",
+                    reply_markup=ai_menu(),
+                )
     elif data == "ai_status":
         status = await AIService().status(query.from_user.id)
         configured = "، ".join(status["configured"]) or "هیچ‌کدام"
