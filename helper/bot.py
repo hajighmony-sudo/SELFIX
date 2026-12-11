@@ -483,29 +483,31 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     elif data == "menu_group":
         await query.edit_message_text("👥 **گروه**", reply_markup=group_menu(), parse_mode="Markdown")
+    elif data == "grp_status":
+        await query.edit_message_text("📊 برای مشاهده وضعیت ذخیره‌شده گروه، شناسه عددی گروه را به /group_status CHAT_ID بده.", reply_markup=back_to("menu_group"))
     elif data == "grp_tagadmins":
         await query.edit_message_text("🏷 دستور در سلف‌بات: .تگ ادمین", reply_markup=back_to("menu_group"))
     elif data == "grp_spam":
         await query.edit_message_text(
-            "📢 ضداسپم در نسخه فعلی محدودسازی نرخ پیام است.\n"
-            "فعال‌سازی: .ضد اسپم روشن 5 6\nخاموش‌سازی: .ضد اسپم خاموش",
+            "📢 تنظیم مستقیم از هلپر با شناسه گروه:\n"
+            "/antispam CHAT_ID on 5 6 یا /antispam CHAT_ID off\n"
+            "مشاهده تنظیمات: /group_status CHAT_ID",
             reply_markup=back_to("menu_group"),
         )
     elif data == "grp_filter":
         await query.edit_message_text(
-            "🚫 افزودن کلمه: .فیلتر کلمه\n"
-            "فهرست: .لیست فیلتر\n"
-            "حذف با شناسه: .حذف فیلتر ID\n"
-            "خاموش/روشن: .فیلتر خاموش / .فیلتر روشن\n"
-            "پاکسازی: .پاکسازی فیلتر",
+            "🚫 تنظیم مستقیم از هلپر:\n"
+            "/wordfilter CHAT_ID on|off\n"
+            "/filterword CHAT_ID add WORD\n"
+            "/filterword CHAT_ID list|delete ID|clear\n"
+            "مشاهده تنظیمات: /group_status CHAT_ID",
             reply_markup=back_to("menu_group"),
         )
     elif data == "grp_forcejoin":
         await query.edit_message_text(
-            "📌 عضویت اجباری در همین گروه تنظیم می‌شود:\n"
-            "روشن: .عضویت اجباری روشن @channel\n"
-            "خاموش: .عضویت اجباری خاموش\n"
-            "سلف باید به کانال دسترسی خواندن و در گروه دسترسی حذف پیام داشته باشد.",
+            "📌 تنظیم مستقیم از هلپر:\n"
+            "/forcejoin CHAT_ID on @channel\n/forcejoin CHAT_ID off\n"
+            "سلف برای بررسی عضویت باید به کانال دسترسی داشته باشد و برای حذف پیام‌ها مجوز لازم گروه را داشته باشد.",
             reply_markup=back_to("menu_group"),
         )
     elif data in {"grp_tabchi", "grp_del", "grp_firstcomment"}:

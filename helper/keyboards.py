@@ -125,6 +125,7 @@ def group_menu():
             _btn("🏷 تگ", "grp_tagadmins"),
             _btn("🗑 حذف", "grp_del"),
         ],
+        [_btn("📊 وضعیت گروه", "grp_status")],
         [_btn("💬 کامنت اول", "grp_firstcomment")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
