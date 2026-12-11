@@ -66,7 +66,7 @@ def messaging_menu():
             _btn("⚡ اکشن", "msg_action"),
             _btn("✍️ حالت متن", "msg_textformat"),
         ],
-        [_btn("انیمیشن", "msg_anim")],
+
         [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
@@ -116,20 +116,14 @@ def group_menu():
         [_btn("💬 پیام‌رسانی ▼", "menu_messaging")],
         [_btn("🛡 امنیت و محافظت ▼", "menu_security")],
         [_btn("👥 گروه و کانال ▲", "menu_group")],
-        [
-            _btn("📢 تبچی", "grp_tabchi"),
-            _btn("📢 اسپم", "grp_spam"),
-        ],
+        [_btn("📢 ضداسپم", "grp_spam")],
         [
             _btn("📌 عضویت اجباری", "grp_forcejoin"),
             _btn("🚫 فیلتر کلمات", "grp_filter"),
         ],
-        [
-            _btn("🏷 تگ", "grp_tagadmins"),
-            _btn("🗑 حذف", "grp_del"),
-        ],
+        [_btn("🏷 تگ ادمین‌ها", "grp_tagadmins")],
         [_btn("📊 وضعیت گروه", "grp_status")],
-        [_btn("💬 کامنت اول", "grp_firstcomment")],
+
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
@@ -145,14 +139,9 @@ def media_menu():
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▲", "menu_media")],
         [
-            _btn("⬇️ دانلودر", "media_dl_url"),
-            _btn("🎤 ویس", "media_voice"),
+            _btn("⬇️ دانلود از لینک/ریپلای", "media_dl_url"),
+            _btn("🎥 تبدیل به ویدیو گرد", "media_videonote"),
         ],
-        [
-            _btn("ویدیو گرد", "media_videonote"),
-            _btn("📷 اسکرین", "media_screen"),
-        ],
-        [_btn("📝 محتوا", "media_content")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
