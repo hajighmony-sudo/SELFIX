@@ -401,7 +401,7 @@ class SelfBot:
             text = "\n".join([f"• {i.target_name or i.target_id}" for i in items]) or "خالی"
             await event.edit(f"👀 **فضول‌ها:**\n{text}")
 
-        @c.on(self.cmd(r"^(?:\.?عضویت اجباری|\. ?forcejoin)\s+(روشن|خاموش|on|off)(?:\s+@?([A-Za-z0-9_]{5,32}))?$"))
+        @c.on(self.cmd(r"^(?:\.?عضویت اجباری|\.?forcejoin)\s+(روشن|خاموش|on|off)(?:\s+@?([A-Za-z0-9_]{5,32}))?$"))
         async def force_join_cmd(event):
             me = await c.get_me()
             mode = event.pattern_match.group(1)
@@ -504,13 +504,13 @@ class SelfBot:
                 groups = (await session.execute(select(GroupSettings).where(GroupSettings.user_id == me.id))).scalars().all()
                 filters = (await session.execute(select(FilteredWord).where(FilteredWord.user_id == me.id))).scalars().all()
             await event.edit(
-                "📊 گزارش شخصی\\n"
-                f"دوستان: {len(friends)}\\nدشمنان: {len(enemies)}\\nفهرست سکوت: {len(silences)}\\n"
-                f"گروه‌های دارای تنظیم: {len(groups)}\\n"
-                f"ضداسپم فعال: {sum(bool(x.anti_spam) for x in groups)}\\n"
-                f"عضویت اجباری فعال: {sum(bool(x.force_join) for x in groups)}\\n"
-                f"فیلتر فعال: {sum(bool(x.word_filter) for x in groups)}\\n"
-                f"واژه‌های ثبت‌شده: {len(filters)}\\n"
+                "📊 گزارش شخصی\n"
+                f"دوستان: {len(friends)}\nدشمنان: {len(enemies)}\nفهرست سکوت: {len(silences)}\n"
+                f"گروه‌های دارای تنظیم: {len(groups)}\n"
+                f"ضداسپم فعال: {sum(bool(x.anti_spam) for x in groups)}\n"
+                f"عضویت اجباری فعال: {sum(bool(x.force_join) for x in groups)}\n"
+                f"فیلتر فعال: {sum(bool(x.word_filter) for x in groups)}\n"
+                f"واژه‌های ثبت‌شده: {len(filters)}\n"
                 "این گزارش فقط شمارش داده‌های ذخیره‌شده است و فعالیت افراد را رصد نمی‌کند."
             )
 
@@ -688,11 +688,11 @@ class SelfBot:
                 unconfirmed = bool(getattr(update, "unconfirmed", False))
                 await c.send_message(
                     "me",
-                    "🔐 هشدار مجوز ورود جدید به حساب تلگرام\\n"
-                    f"زمان: {date_text}\\n"
-                    f"دستگاه: {device}\\n"
-                    f"موقعیت اعلام‌شده: {location}\\n"
-                    f"تأییدنشده: {'بله' if unconfirmed else 'خیر'}\\n\\n"
+                    "🔐 هشدار مجوز ورود جدید به حساب تلگرام\n"
+                    f"زمان: {date_text}\n"
+                    f"دستگاه: {device}\n"
+                    f"موقعیت اعلام‌شده: {location}\n"
+                    f"تأییدنشده: {'بله' if unconfirmed else 'خیر'}\n\n"
                     "اگر این ورود متعلق به تو نیست، از Telegram > Settings > Devices نشست ناشناس را خاتمه بده. "
                     "این هشدار ورود را مسدود نمی‌کند."
                 )
