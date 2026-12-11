@@ -889,7 +889,7 @@ class SelfBot:
             except Exception:
                 logger.exception("Could not apply outgoing text format")
 
-        @c.on(self.cmd(r"^(?:\\.devices|\\.دستگاه‌ها|\\.دستگاهها)$"))
+        @c.on(self.cmd(r"^(?:\.devices|\.دستگاه‌ها|\.دستگاهها)$"))
         async def devices_cmd(event):
             """Show Telegram authorization sessions without exposing IPs or session secrets."""
             try:
@@ -899,7 +899,7 @@ class SelfBot:
                 if not authorizations:
                     return await event.edit("📱 هیچ نشست فعالی از تلگرام دریافت نشد.", parse_mode=None)
 
-                lines = [f"📱 **دستگاه‌ها و نشست‌های فعال حساب**  |  {len(authorizations)} نشست"]
+                lines = [f"📱 دستگاه‌ها و نشست‌های فعال حساب  |  {len(authorizations)} نشست"]
                 for index, auth in enumerate(authorizations[:12], start=1):
                     device = getattr(auth, "device_model", None) or "دستگاه نامشخص"
                     app = " ".join(part for part in [getattr(auth, "app_name", None), getattr(auth, "app_version", None)] if part)
@@ -915,8 +915,8 @@ class SelfBot:
                     lines.extend([
                         "",
                         f"{index}. **{device}**",
-                        f"برنامه: {app or \"نامشخص\"} ({official})",
-                        f"سیستم: {platform_text or \"نامشخص\"}",
+                        f"برنامه: {app if app else 'نامشخص'} ({official})",
+                        f"سیستم: {platform_text if platform_text else 'نامشخص'}",
                         f"موقعیت تقریبی: {location}",
                         f"آخرین فعالیت: {last_active_text}",
                         f"تاریخ ایجاد: {created_text}",
@@ -925,7 +925,7 @@ class SelfBot:
                 if len(authorizations) > 12:
                     lines.append(f"\n… و {len(authorizations) - 12} نشست دیگر")
                 lines.append("\nبرای پایان‌دادن به نشست ناشناس، از Telegram → Settings → Devices استفاده کن. این گزارش IP یا کلید نشست را نمایش نمی‌دهد.")
-                await event.edit("\n".join(lines), parse_mode="md")
+                await event.edit("\n".join(lines), parse_mode=None)
             except Exception:
                 logger.exception("Could not fetch Telegram authorizations")
                 await event.edit("❌ دریافت نشست‌ها ناموفق بود. اتصال سلف‌بات و مجوز دسترسی تلگرام را بررسی کن.", parse_mode=None)
