@@ -19,6 +19,8 @@ def main_menu():
         [_btn("👥 گروه و کانال ▼", "menu_group")],
         [_btn("📥 رسانه و دانلود ▼", "menu_media")],
         [_btn("🧰 جعبه ابزار ▼", "menu_tools")],
+        [_btn("🤖 هوش مصنوعی AI", "menu_ai")],
+        [_btn("🧠 متخصص", "menu_specialist")],
         [_btn("💎 اختصاصی VTR ▼", "menu_vtr")],
         [_btn("🔙 بازگشت", "back_main")],
     ])
@@ -259,3 +261,31 @@ def back_main():
 
 def back_to(callback: str, text: str = "🔙 بازگشت"):
     return InlineKeyboardMarkup([[_btn(text, callback)]])
+
+
+
+def ai_menu():
+    """Optional AI provider selection; credentials are entered in the private helper chat."""
+    return InlineKeyboardMarkup([
+        [_btn("✨ Gemini", "ai_provider_gemini")],
+        [_btn("🤖 ChatGPT", "ai_provider_chatgpt")],
+        [_btn("🧠 DeepSeek", "ai_provider_deepseek")],
+        [_btn("⚡ Grok", "ai_provider_grok")],
+        [
+            _btn("📊 وضعیت اتصال", "ai_status"),
+            _btn("⏹ خاموش", "ai_disable"),
+        ],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
+
+
+def specialist_menu():
+    """Specialist prompt presets backed by the configured AI provider."""
+    return InlineKeyboardMarkup([
+        [_btn("💻 متخصص برنامه‌نویسی", "specialist_programming")],
+        [_btn("✍️ متخصص نویسندگی", "specialist_writing")],
+        [_btn("🌐 متخصص ترجمه", "specialist_translation")],
+        [_btn("📚 متخصص آموزشی", "specialist_study")],
+        [_btn("🧩 متخصص عمومی", "specialist_general")],
+        [_btn("🔙 بازگشت", "back_main")],
+    ])
