@@ -804,6 +804,10 @@ async def _direct_panel_callback(query, context, data: str):
             group = result.scalar_one_or_none()
             spam_result = await session.execute(select(GroupAntiSpamConfig).where(GroupAntiSpamConfig.user_id == owner_id, GroupAntiSpamConfig.chat_id == chat_id))
             spam = spam_result.scalar_one_or_none()
+            words_result = await session.execute(select(FilteredWord).where(
+                FilteredWord.user_id == owner_id, FilteredWord.chat_id == chat_id
+            ).order_by(FilteredWord.id.desc()).limit(8))
+            words = list(words_result.scalars().all())
         if group is None:
             await query.edit_message_text("گروه پیدا نشد.")
             return
@@ -812,10 +816,12 @@ async def _direct_panel_callback(query, context, data: str):
             [button("فیلتر واژه: " + ("روشن" if group.word_filter else "خاموش"), f"group:toggle:{chat_id}:word_filter:{'off' if group.word_filter else 'on'}")],
             [button("عضویت اجباری: " + ("روشن" if group.force_join else "خاموش"), f"group:toggle:{chat_id}:force_join:{'off' if group.force_join else 'on'}")],
             [button("افزودن واژه", f"group:word:{chat_id}"), button("ثبت کانال", f"group:channel:{chat_id}")],
+            [button("آستانه ضداسپم", f"group:limits:{chat_id}"), button("پاک‌کردن واژه‌ها", f"group:wordclear:{chat_id}")],
             [button("تگ ادمین‌ها", f"group:admins:{chat_id}"), button("قفل‌های همین گروه", f"locks:open:{chat_id}")],
-            [button("فهرست گروه‌ها", "menu:groups")],
         ]
         limits = f"\nآستانه: {spam.max_messages} پیام / {spam.window_seconds} ثانیه" if spam else ""
+        if words:
+            rows.extend([[button("حذف واژه: " + item.word[:18], f"group:worddel:{chat_id}:{item.id}")] for item in words])
         channel = group.force_join_channel or "ثبت نشده"
         await query.edit_message_text(f"مدیریت گروه {chat_id}\nکانال عضویت اجباری: {channel}{limits}", reply_markup=_inline(rows))
         return
