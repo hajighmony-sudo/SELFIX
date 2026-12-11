@@ -2,8 +2,10 @@
 ربات هلپر - پنل شیشه‌ای VTR / Self1sazbot
 """
 import asyncio
+import json
 import logging
-from telegram import Update, InlineQueryResultArticle, InputTextMessageContent
+import re
+from telegram import Update, InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler, MessageHandler, InlineQueryHandler,
     ContextTypes, filters, ConversationHandler
@@ -17,7 +19,7 @@ from helper.keyboards import (
 )
 from sqlalchemy import select, delete
 from database.db import init_db, AsyncSessionLocal
-from database.models import ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord
+from database.models import (ContactLabel, LoginAlertSettings, GroupSettings, GroupAntiSpamConfig, FilteredWord, UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings, ChatGuard, LockSettings, SelfbotTask)
 from services.groups import GroupsService
 from services.ai import AIService, PROVIDERS
 
@@ -25,6 +27,129 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(
 logger = logging.getLogger(__name__)
 
 PHONE, CODE, PASSWORD = range(3)
+
+async def _user_settings(user_id: int):
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+        return result.scalar_one_or_none()
+
+
+async def _set_user_flag(user_id: int, field: str, enabled: bool):
+    allowed = {"secretary_enabled", "auto_seen_enabled", "always_online"}
+    if field not in allowed:
+        raise ValueError("تنظیم نامعتبر است")
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(UserSettings).where(UserSettings.user_id == user_id))
+        setting = result.scalar_one_or_none()
+        if setting is None:
+            setting = UserSettings(user_id=user_id)
+            session.add(setting)
+        setattr(setting, field, enabled)
+        await session.commit()
+
+
+async def _set_automation_flag(user_id: int, field: str, enabled: bool):
+    if field not in {"auto_reply_enabled", "auto_react_enabled"}:
+        raise ValueError("تنظیم اتوماسیون نامعتبر است")
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(AutomationSettings).where(AutomationSettings.user_id == user_id))
+        setting = result.scalar_one_or_none()
+        if setting is None:
+            setting = AutomationSettings(user_id=user_id)
+            session.add(setting)
+        setattr(setting, field, enabled)
+        await session.commit()
+
+
+async def _set_guard(user_id: int, enabled: bool):
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(ChatGuard).where(ChatGuard.user_id == user_id))
+        guard = result.scalar_one_or_none()
+        if guard is None:
+            guard = ChatGuard(user_id=user_id)
+            session.add(guard)
+        guard.enabled = enabled
+        await session.commit()
+
+
+async def _set_lock(user_id: int, chat_id: int, lock_type: str, enabled: bool):
+    allowed = {"link", "username", "photo", "reply", "sticker", "gif", "forward", "pv"}
+    if lock_type not in allowed:
+        raise ValueError("نوع قفل ناشناخته است")
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(LockSettings).where(
+            LockSettings.user_id == user_id, LockSettings.chat_id == chat_id
+        ))
+        lock = result.scalar_one_or_none()
+        if lock is None:
+            lock = LockSettings(user_id=user_id, chat_id=chat_id)
+            session.add(lock)
+        setattr(lock, "lock_" + lock_type, enabled)
+        await session.commit()
+
+
+async def _ensure_group(user_id: int, chat_id: int):
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(GroupSettings).where(
+            GroupSettings.user_id == user_id, GroupSettings.chat_id == chat_id
+        ))
+        group = result.scalar_one_or_none()
+        if group is None:
+            group = GroupSettings(user_id=user_id, chat_id=chat_id)
+            session.add(group)
+            await session.commit()
+        return group
+
+
+async def _set_group_flag(user_id: int, chat_id: int, field: str, enabled: bool):
+    if field not in {"anti_spam", "word_filter", "force_join"}:
+        raise ValueError("تنظیم گروه ناشناخته است")
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(select(GroupSettings).where(
+            GroupSettings.user_id == user_id, GroupSettings.chat_id == chat_id
+        ))
+        group = result.scalar_one_or_none()
+        if group is None:
+            group = GroupSettings(user_id=user_id, chat_id=chat_id)
+            session.add(group)
+        setattr(group, field, enabled)
+        if field == "anti_spam" and enabled:
+            config_result = await session.execute(select(GroupAntiSpamConfig).where(
+                GroupAntiSpamConfig.user_id == user_id,
+                GroupAntiSpamConfig.chat_id == chat_id,
+            ))
+            config = config_result.scalar_one_or_none()
+            if config is None:
+                session.add(GroupAntiSpamConfig(
+                    user_id=user_id, chat_id=chat_id,
+                    max_messages=5, window_seconds=6,
+                ))
+        if field == "force_join" and not enabled:
+            group.force_join_channel = None
+        await session.commit()
+
+
+async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, payload: dict):
+    if task_type not in {"media_url_download", "media_message_link", "media_video_note_link"}:
+        raise ValueError("نوع کار پشتیبانی نمی‌شود")
+    async with AsyncSessionLocal() as session:
+        task = SelfbotTask(
+            owner_id=owner_id,
+            chat_id=chat_id,
+            task_type=task_type,
+            payload=json.dumps(payload, ensure_ascii=False),
+            status="pending",
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+        return task.id
+
+
+def _inline(rows):
+    return InlineKeyboardMarkup(rows)
+
+
 
 
 async def _contact_list_text(user_id: int, label: str) -> str:
