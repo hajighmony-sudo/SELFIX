@@ -62,6 +62,16 @@ class MessagingService:
                 )
                 self._secretary_last_sent.pop(oldest_chat, None)
 
+    async def pause_runtime(self):
+        """Stop background messaging watchers without erasing saved preferences."""
+        self._running_online = False
+        task = self._online_task
+        self._online_task = None
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        self._secretary_last_sent.clear()
+
     # ---------- Secretary ----------
     async def set_secretary(self, user_id: int, enabled: bool = None, text: str = None, delay: int = None):
         async with AsyncSessionLocal() as session:
