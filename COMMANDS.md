@@ -142,6 +142,28 @@
 - هشدار ورود جدید به Saved Messages ارسال می‌شود؛ جلوگیری از ورود جدید از داخل سلف‌بات ممکن نیست. نشست‌ها را از Telegram > Settings > Devices مدیریت کن.
 
 
+## فرمان‌های فارسی ربات هلپر
+
+در گفتگوی خصوصی ربات، این عبارت‌های فارسی را **بدون اسلش** بفرست؛ فرمان‌های استاندارد تلگرام مثل `/start` همچنان با نام انگلیسی باقی می‌مانند.
+
+| عبارت فارسی | معادل فرمان |
+|---|---|
+| `شروع` | `/start` |
+| `پنل` | `/panel` |
+| `راهنما` | `/help` |
+| `ورود` | `/login` |
+| `لغو` | `/cancel` |
+| `دوستان` / `دشمنان` | `/friends` / `/enemies` |
+| `برچسب دوست USER_ID [نام]` | `/label friend USER_ID [name]` |
+| `برچسب دشمن USER_ID [نام]` | `/label enemy USER_ID [name]` |
+| `حذف برچسب USER_ID` | `/labelremove USER_ID` |
+| `هشدار ورود روشن/خاموش/وضعیت` | `/login_alert on/off/status` |
+| `وضعیت گروه CHAT_ID` | `/group_status CHAT_ID` |
+| `ضداسپم CHAT_ID روشن/خاموش [تعداد بازه]` | `/antispam` |
+| `فیلتر واژه CHAT_ID روشن/خاموش` | `/wordfilter` |
+| `عضویت اجباری CHAT_ID روشن @channel` یا `خاموش` | `/forcejoin` |
+| `مدیریت واژه CHAT_ID فهرست/افزودن/حذف/پاکسازی` | `/filterword` |
+
 ## کنترل مستقیم پنل هلپر
 - `/friends` و `/enemies`: نمایش فهرست‌های ذخیره‌شده.
 - `/label friend USER_ID [name]` یا `/label enemy USER_ID [name]`: ثبت یا تغییر برچسب.
