@@ -1749,12 +1749,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = query.data
     if data.startswith("admin:revoke:"):
         if not _is_admin(query.from_user.id):
-            await query.answer("فقط مدیر اصلی مجاز است.", show_alert=True)
+            await query.edit_message_text("⛔ فقط مدیر اصلی مجاز است.")
             return
         try:
             target_id = int(data.rsplit(":", 1)[1])
         except ValueError:
-            await query.answer("شناسه نامعتبر است.", show_alert=True)
+            await query.edit_message_text("شناسه نامعتبر است.")
             return
         async with AsyncSessionLocal() as db:
             await db.execute(delete(AuthorizedSelfbotUser).where(AuthorizedSelfbotUser.user_id == target_id))
@@ -1762,7 +1762,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await db.commit()
         await login_manager.cancel_login(target_id)
         await _refresh_authorized_users()
-        await query.answer("دسترسی و نشست ذخیره‌شده حذف شد.", show_alert=True)
         await query.edit_message_text("کاربر از دسترسی SELFIX حذف شد.")
         return
     if not _is_owner(query.from_user.id):
@@ -2021,7 +2020,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data.startswith("clock_format_"):
         fmt = data.removeprefix("clock_format_")
         if fmt not in {"time", "seconds", "date", "jalali", "jalali_seconds"}:
-            await query.answer("فرمت ساعت نامعتبر است.", show_alert=True)
+            await query.edit_message_text("فرمت ساعت نامعتبر است.", reply_markup=clock_menu())
             return
         async with AsyncSessionLocal() as session:
             result = await session.execute(select(UserSettings).where(UserSettings.user_id == query.from_user.id))
