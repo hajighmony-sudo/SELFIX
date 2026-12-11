@@ -89,12 +89,15 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "menu_security":
         await query.edit_message_text("🛡 **امنیت**", reply_markup=security_menu(), parse_mode="Markdown")
     elif data == "sec_guard":
-        await query.edit_message_text("🛡 `/guard on|off`", reply_markup=back_to("menu_security"), parse_mode="Markdown")
+        await query.edit_message_text("🛡 در سلف‌بات: .نگهبان روشن یا .نگهبان خاموش", reply_markup=back_to("menu_security"))
     elif data == "sec_locks":
         await query.edit_message_text("🔒 **قفل‌ها**", reply_markup=locks_menu(), parse_mode="Markdown")
     elif data.startswith("lock_"):
         t = data.replace("lock_", "")
-        await query.edit_message_text(f"`/lock {t} on|off`", reply_markup=locks_menu(), parse_mode="Markdown")
+        await query.edit_message_text(
+            f"برای فعال‌سازی: .قفل {t}\nبرای غیرفعال‌سازی: .باز {t}",
+            reply_markup=locks_menu(),
+        )
     elif data == "sec_block":
         await query.edit_message_text("⛔ ریپلای + `/block` یا `/unblock`", reply_markup=back_to("menu_security"), parse_mode="Markdown")
     elif data == "sec_silence":
@@ -104,9 +107,22 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "menu_group":
         await query.edit_message_text("👥 **گروه**", reply_markup=group_menu(), parse_mode="Markdown")
     elif data == "grp_tagadmins":
-        await query.edit_message_text("🏷 `/tagadmins`", reply_markup=back_to("menu_group"), parse_mode="Markdown")
+        await query.edit_message_text("🏷 دستور در سلف‌بات: .تگ ادمین", reply_markup=back_to("menu_group"))
+    elif data == "grp_spam":
+        await query.edit_message_text(
+            "📢 ضداسپم فقط پیام‌های پشت‌سرهم را محدود می‌کند.\n"
+            "فعال‌سازی: .ضد اسپم روشن 5 6\n"
+            "خاموش‌سازی: .ضد اسپم خاموش",
+            reply_markup=back_to("menu_group"),
+        )
     elif data == "grp_filter":
-        await query.edit_message_text("🚫 `/fword کلمه`", reply_markup=back_to("menu_group"), parse_mode="Markdown")
+        await query.edit_message_text(
+            "🚫 افزودن کلمه: .فیلتر کلمه\n"
+            "فهرست: .لیست فیلتر\n"
+            "حذف با شناسه: .حذف فیلتر ID\n"
+            "خاموش/روشن: .فیلتر خاموش / .فیلتر روشن",
+            reply_markup=back_to("menu_group"),
+        )
     elif data == "menu_media":
         await query.edit_message_text("📥 **رسانه**", reply_markup=media_menu(), parse_mode="Markdown")
     elif data == "media_dl_url":
@@ -116,13 +132,15 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "menu_tools":
         await query.edit_message_text("🧰 **جعبه ابزار**", reply_markup=tools_menu(), parse_mode="Markdown")
     elif data == "tool_info":
-        await query.edit_message_text("🆔 `/id` یا `/info`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
+        await query.edit_message_text("🆔 دستور در سلف‌بات: .آیدی", reply_markup=back_to("menu_tools"))
     elif data == "tool_ping":
-        await query.edit_message_text("📶 `/ping`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
+        await query.edit_message_text("📶 دستور در سلف‌بات: .پینگ", reply_markup=back_to("menu_tools"))
     elif data == "tool_calc":
-        await query.edit_message_text("🧮 `/calc 2+2`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
+        await query.edit_message_text("🧮 دستور در سلف‌بات: .حساب 2+2", reply_markup=back_to("menu_tools"))
+    elif data == "tool_translate":
+        await query.edit_message_text("🌐 نمونه: .ترجمه en سلام", reply_markup=back_to("menu_tools"))
     elif data == "tool_currency":
-        await query.edit_message_text("💵 `/currency`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
+        await query.edit_message_text("💵 دستور در سلف‌بات: .ارز (نرخ‌های فعلی نمونه‌ای هستند)", reply_markup=back_to("menu_tools"))
     elif data == "tool_dice":
         await query.edit_message_text("🎲 `/dice`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
     elif data == "tool_dart":
