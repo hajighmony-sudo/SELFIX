@@ -141,7 +141,8 @@ async def _enqueue_selfbot_task(owner_id: int, chat_id: int, task_type: str, pay
     if task_type == "selfbot_command":
         command = str(payload.get("command", "")).strip()
         allowed_prefixes = (
-            ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت "
+            ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
+            ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
         )
         if command != ".devices" and not command.startswith(allowed_prefixes):
             raise ValueError("فرمان سلف‌بات مجاز نیست")
@@ -1177,7 +1178,7 @@ async def _direct_panel_callback(query, context, data: str):
         rows = [
             [button("اطلاعات حساب", "tool:info"), button("پینگ هلپر", "tool:ping")],
             [button("ماشین‌حساب", "input:tool_calculate"), button("ترجمه", "input:tool_translate")],
-            [button("آب‌وهوا", "input:tool_weather")],
+            [button("بازی‌های تلگرام", "tool:cheat"), button("آب‌وهوا", "input:tool_weather")],
             [button("ارز و طلا", "tool:currency")],
             [button("انیمیشن متن", "input:extension_animation"), button("پیام خودحذف‌شونده", "input:extension_selfdestruct")],
             [button("ابزارهای متنی", "menu:texttools")],
@@ -1218,6 +1219,40 @@ async def _direct_panel_callback(query, context, data: str):
         await query.edit_message_text(
             "ابزارهای متنی محلی\nمتن فقط برای انجام همان عملیات پردازش می‌شود و در دیتابیس ذخیره نمی‌شود.",
             reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:tool:cheat":
+        rows = [
+            [button("⚽ فوتبال", "cheat_football"), button("🏀 بسکتبال", "cheat_basket")],
+            [button("🎳 بولینگ", "cheat_bowling"), button("🎲 تاس", "cheat_dice")],
+            [button("🎯 دارت", "cheat_dart")],
+            [button("بازگشت", "menu:tools")],
+        ]
+        await query.edit_message_text(
+            "بازی‌ها از حساب شخصی اجرا می‌شوند. نتیجه را تلگرام به‌صورت تصادفی تعیین می‌کند و قابل تضمین یا دست‌کاری نیست.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data.startswith("direct:cheat_"):
+        game_commands = {
+            "direct:cheat_football": ".فوتبال",
+            "direct:cheat_basket": ".بسکتبال",
+            "direct:cheat_bowling": ".بولینگ",
+            "direct:cheat_dice": ".تاس",
+            "direct:cheat_dart": ".دارت",
+        }
+        command = game_commands.get(data)
+        if not command:
+            await query.edit_message_text("بازی ناشناخته است.", reply_markup=_inline([[button("بازگشت", "menu:tools")]]))
+            return
+        task_id = await _enqueue_selfbot_task(
+            owner_id, owner_id, "selfbot_command", {"command": command}
+        )
+        await query.edit_message_text(
+            f"درخواست اجرای بازی در حساب شخصی ثبت شد (شناسه کار: {task_id}). نتیجه تصادفی است.",
+            reply_markup=_inline([[button("بازگشت", "tool:cheat")]]),
         )
         return
 
