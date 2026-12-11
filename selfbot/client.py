@@ -1081,7 +1081,10 @@ class SelfBot:
                     )
                 elif task_type == "selfbot_command":
                     command = str(payload.get("command", "")).strip()
-                    if command != ".devices" and not command.startswith((".anim ", ".selfdestruct ")):
+                    allowed_prefixes = (
+                        ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت "
+                    )
+                    if command != ".devices" and not command.startswith(allowed_prefixes):
                         raise ValueError("فرمان سلف‌بات مجاز نیست")
                     target = chat_id if command == ".devices" else "me"
                     await self.client.send_message(target, command)
