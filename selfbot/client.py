@@ -349,6 +349,20 @@ class SelfBot:
             text = "\n".join([f"• {i.target_name or i.target_id}" for i in items]) or "خالی"
             await event.edit(f"👀 **فضول‌ها:**\n{text}")
 
+        @c.on(self.cmd(r"^(?:\\.?عضویت اجباری|\\.?forcejoin)\\s+(روشن|خاموش|on|off)(?:\\s+@?([A-Za-z0-9_]{5,32}))?$"))
+        async def force_join_cmd(event):
+            me = await c.get_me()
+            mode = event.pattern_match.group(1)
+            channel = event.pattern_match.group(2)
+            enabled = mode in ("روشن", "on")
+            if enabled and not channel:
+                return await event.edit("برای روشن‌کردن، یوزرنیم کانال عمومی را هم بده: .عضویت اجباری روشن @channel")
+            try:
+                await self.groups.set_force_join(me.id, event.chat_id, enabled, channel)
+                await event.edit("✅ عضویت اجباری روشن شد" if enabled else "✅ عضویت اجباری خاموش شد")
+            except ValueError as exc:
+                await event.edit(f"❌ {exc}")
+
         # ---- گروه ----
         @c.on(self.cmd(r"^(?:\.?تگ ادمین(?:‌?ها)?|\.?tagadmins)$"))
         async def tagadmins_cmd(event):
@@ -551,6 +565,12 @@ class SelfBot:
                 return
             me = await c.get_me()
             if event.is_group:
+                if await self.groups.check_force_join(event, me.id):
+                    try:
+                        await event.delete()
+                    except Exception:
+                        logger.debug("Could not remove message from non-member", exc_info=True)
+                    return
                 if await self.groups.check_anti_spam(event, me.id):
                     return
                 if await self.groups.check_filtered_word(event, me.id):

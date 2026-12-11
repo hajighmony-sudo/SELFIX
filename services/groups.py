@@ -146,6 +146,48 @@ class GroupsService:
             await session.commit()
         return True
 
+    @staticmethod
+    def normalize_force_join_channel(channel: str) -> str:
+        """Normalize a public channel username for membership checks."""
+        value = (channel or "").strip()
+        if value.startswith("https://t.me/"):
+            value = value[len("https://t.me/"):]
+        if value.startswith("@"):
+            value = value[1:]
+        value = value.strip("/")
+        if not re.fullmatch(r"[A-Za-z0-9_]{5,32}", value):
+            raise ValueError("یوزرنیم کانال عمومی معتبر نیست")
+        return value
+
+    async def check_force_join(self, event, user_id: int) -> bool:
+        """Return True only when a configured user is confirmed not to be a member.
+
+        Telegram lookup failures are fail-open: transient API errors must not
+        silently delete ordinary messages.
+        """
+        if not event.is_group or event.out or not event.sender_id or event.sender_id == user_id:
+            return False
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(GroupSettings).where(
+                    and_(GroupSettings.user_id == user_id, GroupSettings.chat_id == event.chat_id)
+                )
+            )
+            config = result.scalar_one_or_none()
+            if not config or not config.force_join or not config.force_join_channel:
+                return False
+            channel = config.force_join_channel
+        try:
+            entity = await self.client.get_entity("@" + self.normalize_force_join_channel(channel))
+            await self.client.get_participant(entity, event.sender_id)
+            return False
+        except Exception as exc:
+            from telethon.errors import UserNotParticipantError
+            if isinstance(exc, UserNotParticipantError):
+                return True
+            logger.warning("Force-join membership lookup failed; allowing message: %s", exc)
+            return False
+
     async def set_word_filter(self, user_id: int, chat_id: int, enabled: bool):
         async with AsyncSessionLocal() as session:
             result = await session.execute(
