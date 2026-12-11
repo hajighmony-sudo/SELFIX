@@ -1082,7 +1082,8 @@ class SelfBot:
                 elif task_type == "selfbot_command":
                     command = str(payload.get("command", "")).strip()
                     allowed_prefixes = (
-                        ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت "
+                        ".anim ", ".selfdestruct ", ".اسم ", ".بیو ", ".ساعت ",
+                        ".کپی پروفایل ", ".فوتبال", ".بسکتبال", ".بولینگ", ".تاس", ".دارت",
                     )
                     if command != ".devices" and not command.startswith(allowed_prefixes):
                         raise ValueError("فرمان سلف‌بات مجاز نیست")
