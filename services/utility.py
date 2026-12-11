@@ -19,13 +19,17 @@ from database.models import UtilityTimer
 logger = logging.getLogger(__name__)
 _DURATION_PART = re.compile(r"(\d+)([smhd])", re.I)
 _DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+_PERSIAN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+_PERSIAN_DURATION_UNITS = {"ثانیه": "s", "دقیقه": "m", "ساعت": "h", "روز": "d"}
 
 
 def parse_duration(value: str) -> int:
-    raw = (value or "").strip().lower()
+    raw = (value or "").strip().lower().translate(_PERSIAN_DIGITS)
+    for fa_unit, short_unit in _PERSIAN_DURATION_UNITS.items():
+        raw = raw.replace(fa_unit, short_unit)
     parts = list(_DURATION_PART.finditer(raw))
     if not parts or "".join(match.group(0) for match in parts) != raw:
-        raise ValueError("زمان را مانند 30s، 15m، 2h یا 1d12h وارد کن.")
+        raise ValueError("زمان را مانند 30s، 15m، 2h یا ۱ساعت۳۰دقیقه وارد کن.")
     seconds = sum(int(match.group(1)) * _DURATION_UNITS[match.group(2).lower()] for match in parts)
     if seconds < 5 or seconds > 30 * 86400:
         raise ValueError("مدت تایمر باید بین ۵ ثانیه تا ۳۰ روز باشد.")
