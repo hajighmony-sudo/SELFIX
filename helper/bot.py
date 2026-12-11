@@ -6,16 +6,17 @@ import logging
 from telegram import Update
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler, MessageHandler,
-    ContextTypes, filters, ConversationHandler
+    ContextTypes, filters, ConversationHandler, ApplicationHandlerStop
 )
 from config.settings import settings
 from helper.login import login_manager
 from helper.keyboards import (
     main_menu, profile_menu, clock_menu, messaging_menu,
     security_menu, locks_menu, group_menu, media_menu, tools_menu,
-    back_main, back_to
+    ai_menu, specialist_menu, back_main, back_to
 )
 from database.db import init_db
+from services.ai import AIService, PROVIDERS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -123,6 +124,63 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("⚽ `/football`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
     elif data == "tool_bowling":
         await query.edit_message_text("🎳 `/bowling`", reply_markup=back_to("menu_tools"), parse_mode="Markdown")
+    elif data == "menu_ai":
+        await query.edit_message_text(
+            "🤖 هوش مصنوعی\nیکی از ارائه‌دهنده‌ها را انتخاب کن:",
+            reply_markup=ai_menu(),
+            parse_mode=None,
+        )
+    elif data.startswith("ai_provider_"):
+        provider = data.replace("ai_provider_", "", 1)
+        if provider not in PROVIDERS:
+            await query.edit_message_text("ارائه‌دهنده ناشناخته است.", reply_markup=back_main())
+            return
+        if await AIService.select_provider(settings.OWNER_ID, provider):
+            context.user_data.pop("awaiting_ai_key_provider", None)
+            await query.edit_message_text(
+                f"✅ {AIService.provider_label(provider)} فعال شد.\n"
+                "در هر گفت‌وگو بنویس: .هوش سلام",
+                reply_markup=ai_menu(),
+                parse_mode=None,
+            )
+        else:
+            context.user_data["awaiting_ai_key_provider"] = provider
+            await query.edit_message_text(
+                f"🔑 کلید API مربوط به {AIService.provider_label(provider)} را همین‌جا بفرست.\n"
+                "پیام کلید پس از دریافت حذف و در پایگاه داده رمزنگاری می‌شود.\n"
+                "برای لغو: /cancelai\n"
+                "قبل از ارسال، AI_ENCRYPTION_KEY را در فایل .env تنظیم کن.",
+                reply_markup=back_to("menu_ai"),
+                parse_mode=None,
+            )
+    elif data == "ai_status":
+        await query.edit_message_text(
+            await AIService.status(settings.OWNER_ID),
+            reply_markup=back_to("menu_ai"),
+            parse_mode=None,
+        )
+    elif data == "menu_specialist":
+        await query.edit_message_text(
+            "🧠 متخصص\nیک نقش را انتخاب کن؛ سپس دستور نمایش‌داده‌شده را در گفت‌وگوی دلخواه با سلف بفرست.",
+            reply_markup=specialist_menu(),
+            parse_mode=None,
+        )
+    elif data.startswith("specialist_"):
+        mode = data.replace("specialist_", "", 1)
+        examples = {
+            "programming": ".متخصص برنامه‌نویسی <سؤال یا کد>",
+            "translation": ".متخصص ترجمه <متن>",
+            "writing": ".متخصص نویسندگی <موضوع>",
+            "teacher": ".متخصص آموزشی <سؤال>",
+            "analysis": ".متخصص تحلیل <متن>",
+            "general": ".متخصص عمومی <سؤال>",
+        }
+        await query.edit_message_text(
+            "برای استفاده در هر گروه یا پی‌وی این دستور را با سلف بفرست:\n"
+            + examples.get(mode, ".متخصص <سؤال>"),
+            reply_markup=back_to("menu_specialist"),
+            parse_mode=None,
+        )
     elif data == "self_status":
         session = await login_manager.get_session(query.from_user.id)
         status = "🟢 متصل" if session else "🔴 قطع / لاگین نشده"
@@ -171,6 +229,48 @@ async def login_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 
+
+
+async def ai_key_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Receive an owner-supplied key once, delete the message, then encrypt it."""
+    if not update.effective_user or update.effective_user.id != settings.OWNER_ID:
+        return
+    provider = context.user_data.get("awaiting_ai_key_provider")
+    if not provider or not update.message or not update.message.text:
+        return
+
+    api_key = update.message.text.strip()
+    try:
+        await update.message.delete()
+    except Exception:
+        logger.warning("Could not delete the API-key message from the helper chat.")
+
+    try:
+        await AIService.save_api_key(settings.OWNER_ID, provider, api_key)
+    except Exception as exc:
+        logger.warning("AI key storage failed for provider %s: %s", provider, exc)
+        await update.effective_chat.send_message(
+            f"❌ کلید ذخیره نشد: {str(exc)[:250]}\n"
+            "پس از اصلاح تنظیمات، کلید را دوباره بفرست."
+        )
+        raise ApplicationHandlerStop
+
+    context.user_data.pop("awaiting_ai_key_provider", None)
+    await update.effective_chat.send_message(
+        f"✅ کلید {AIService.provider_label(provider)} به‌صورت رمزنگاری‌شده ذخیره شد.\n"
+        "برای آزمایش در هر چت بنویس: .هوش سلام\n"
+        "در اولین درخواست، اعتبار API نیز بررسی می‌شود."
+    )
+    raise ApplicationHandlerStop
+
+
+async def cancel_ai_key(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data.pop("awaiting_ai_key_provider", None)
+    if update.message:
+        await update.message.reply_text("درخواست ثبت کلید API لغو شد.")
+
+
+
 def main():
     application = Application.builder().token(settings.BOT_TOKEN).build()
     conv = ConversationHandler(
@@ -184,6 +284,11 @@ def main():
     )
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("panel", panel_command))
+    application.add_handler(CommandHandler("cancelai", cancel_ai_key), group=-1)
+    application.add_handler(
+        MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, ai_key_input),
+        group=-1,
+    )
     application.add_handler(conv)
     application.add_handler(CallbackQueryHandler(button_handler))
     logger.info("Helper Bot started...")
