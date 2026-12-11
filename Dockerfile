@@ -17,4 +17,4 @@ RUN python -m pip install --upgrade pip \
 COPY . .
 RUN mkdir -p /app/data /app/sessions
 
-CMD ["python", "run_helper.py"]
+CMD ["python", "run_all.py"]
