@@ -771,7 +771,7 @@ class SelfBot:
         async def memory_cmd(event):
             await self.utility.memory_usage(event)
 
-        @c.on(self.cmd(r"^(?:\.?تایمر|\.?newtimer)\s+(.+?)\s+((?:\d+[smhd])+)$"))
+        @c.on(self.cmd(r"^(?:\.?تایمر|\.?newtimer)\s+(.+?)\s+((?:(?:[0-9۰-۹]+[smhd])|(?:[0-9۰-۹]+(?:ثانیه|دقیقه|ساعت|روز)))+)$"))
         async def create_timer_cmd(event):
             me = await c.get_me()
             name = event.pattern_match.group(1).strip()
@@ -889,7 +889,7 @@ class SelfBot:
             except Exception:
                 logger.exception("Could not apply outgoing text format")
 
-        @c.on(self.cmd(r"^(?:\.devices|\.دستگاه‌ها|\.دستگاهها)$"))
+        @c.on(self.cmd(r"^(?:\.devices|\.دستگاه‌ها|\.دستگاه ها|\.دستگاهها)$"))
         async def devices_cmd(event):
             """Show Telegram authorization sessions without exposing IPs or session secrets."""
             try:
