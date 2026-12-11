@@ -9,7 +9,7 @@ from telethon.tl.functions.messages import SetTypingRequest, ReadHistoryRequest
 from telethon.tl.types import SendMessageTypingAction, SendMessageRecordAudioAction, SendMessageRecordVideoAction, SendMessageUploadPhotoAction, SendMessageUploadVideoAction, SendMessageUploadDocumentAction, SendMessageChooseStickerAction, SendMessageGamePlayAction, SendMessageRecordRoundAction, SendMessageCancelAction
 from sqlalchemy import select, delete
 from database.db import AsyncSessionLocal
-from database.models import UserSettings, AutoReply, AutoReact, ActionStatus
+from database.models import UserSettings, AutoReply, AutoReact, ActionStatus, AutomationSettings
 import logging
 
 logger = logging.getLogger(__name__)
@@ -102,12 +102,32 @@ class MessagingService:
             await session.execute(delete(AutoReply).where(AutoReply.user_id == user_id))
             await session.commit()
 
-    async def set_auto_replies_enabled(self, user_id: int, enabled: bool):
+    async def _set_automation_flag(self, user_id: int, field: str, enabled: bool):
+        if field not in {"auto_reply_enabled", "auto_react_enabled"}:
+            raise ValueError("Unsupported automation flag")
         async with AsyncSessionLocal() as session:
-            result = await session.execute(select(AutoReply).where(AutoReply.user_id == user_id))
-            for item in result.scalars().all():
-                item.enabled = enabled
+            result = await session.execute(
+                select(AutomationSettings).where(AutomationSettings.user_id == user_id)
+            )
+            obj = result.scalar_one_or_none()
+            if obj is None:
+                obj = AutomationSettings(user_id=user_id)
+                session.add(obj)
+            setattr(obj, field, enabled)
             await session.commit()
+
+    async def _automation_is_enabled(self, user_id: int, field: str) -> bool:
+        if field not in {"auto_reply_enabled", "auto_react_enabled"}:
+            return False
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(AutomationSettings).where(AutomationSettings.user_id == user_id)
+            )
+            obj = result.scalar_one_or_none()
+            return bool(getattr(obj, field, True)) if obj else True
+
+    async def set_auto_replies_enabled(self, user_id: int, enabled: bool):
+        await self._set_automation_flag(user_id, "auto_reply_enabled", enabled)
 
     async def set_auto_reply_match(self, user_id: int, match_type: str):
         if match_type not in {"contains", "exact", "startswith"}:
@@ -128,15 +148,17 @@ class MessagingService:
     async def handle_auto_reply(self, event):
         if event.out:
             return
-        text = (event.raw_text or "").lower()
+        text = (event.raw_text or "").casefold()
         if not text:
             return
         me = await self.client.get_me()
+        if not await self._automation_is_enabled(me.id, "auto_reply_enabled"):
+            return
         replies = await self.list_auto_replies(me.id)
         for ar in replies:
             if not ar.enabled:
                 continue
-            kw = ar.keyword.lower()
+            kw = ar.keyword.casefold()
             match = False
             if ar.match_type == "contains" and kw in text:
                 match = True
@@ -174,7 +196,18 @@ class MessagingService:
 
     # ---------- Auto React ----------
     async def add_react(self, user_id: int, emoji: str):
+        emoji = (emoji or "").strip()
+        if not emoji or len(emoji) > 50:
+            raise ValueError("ایموجی معتبر نیست")
         async with AsyncSessionLocal() as session:
+            result = await session.execute(
+                select(AutoReact).where(AutoReact.user_id == user_id, AutoReact.emoji == emoji)
+            )
+            existing = result.scalar_one_or_none()
+            if existing:
+                existing.enabled = True
+                await session.commit()
+                return existing
             r = AutoReact(user_id=user_id, emoji=emoji)
             session.add(r)
             await session.commit()
@@ -196,16 +229,14 @@ class MessagingService:
             await session.commit()
 
     async def set_reacts_enabled(self, user_id: int, enabled: bool):
-        async with AsyncSessionLocal() as session:
-            result = await session.execute(select(AutoReact).where(AutoReact.user_id == user_id))
-            for item in result.scalars().all():
-                item.enabled = enabled
-            await session.commit()
+        await self._set_automation_flag(user_id, "auto_react_enabled", enabled)
 
     async def handle_auto_react(self, event):
         if event.out:
             return
         me = await self.client.get_me()
+        if not await self._automation_is_enabled(me.id, "auto_react_enabled"):
+            return
         reacts = await self.list_reacts(me.id)
         enabled = [item.emoji for item in reacts if item.enabled]
         if not enabled:
