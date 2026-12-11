@@ -1230,6 +1230,7 @@ async def _direct_panel_callback(query, context, data: str):
     if data == "direct:menu:tools":
         rows = [
             [button("اطلاعات حساب", "tool:info"), button("پینگ هلپر", "tool:ping")],
+            [button("پینگ حساب سلف", "tool:selfping")],
             [button("ماشین‌حساب", "input:tool_calculate"), button("ترجمه", "input:tool_translate")],
             [button("بازی‌های تلگرام", "tool:cheat"), button("آب‌وهوا", "input:tool_weather")],
             [button("ارز و طلا", "tool:currency")],
@@ -1310,15 +1311,42 @@ async def _direct_panel_callback(query, context, data: str):
         return
 
     if data == "direct:tool:info":
-        user = query.from_user
-        full_name = " ".join(part for part in (user.first_name, user.last_name) if part) or "نامشخص"
+        rows = [
+            [button("اطلاعات حساب متصل", "tool:selfinfo")],
+            [button("راهنمای اطلاعات فرد با ریپلای", "tool:replyinfo")],
+            [button("بازگشت", "menu:tools")],
+        ]
         await query.edit_message_text(
-            "اطلاعات حساب تلگرام\n"
-            f"نام: {full_name}\n"
-            f"شناسه: {user.id}\n"
-            f"نام کاربری: @{user.username if user.username else 'ندارد'}\n"
-            f"زبان کلاینت: {user.language_code or 'نامشخص'}\n"
-            f"حساب ربات: {'بله' if user.is_bot else 'خیر'}",
+            "اطلاعات از حساب شخصی متصل خوانده می‌شود. برای شناسایی فرد دیگر، "
+            "در همان گفتگوی تلگرام روی پیام او ریپلای کن و فرمان .آیدی را اجرا کن.",
+            reply_markup=_inline(rows),
+        )
+        return
+
+    if data == "direct:tool:selfinfo":
+        task_id = await _enqueue_selfbot_task(
+            owner_id, owner_id, "selfbot_command", {"command": ".آیدی"}
+        )
+        await query.edit_message_text(
+            f"درخواست اطلاعات حساب شخصی ثبت شد (شناسه کار: {task_id})؛ خروجی در Saved Messages حساب متصل قرار می‌گیرد.",
+            reply_markup=_inline([[button("بازگشت", "tool:info")]]),
+        )
+        return
+
+    if data == "direct:tool:replyinfo":
+        await query.edit_message_text(
+            "برای دیدن اطلاعات یک شخص: در گفتگوی او روی پیامش ریپلای کن و «.آیدی» را بفرست. "
+            "تلگرام فقط اطلاعاتی را برمی‌گرداند که نشست شخصی به آن دسترسی دارد.",
+            reply_markup=_inline([[button("بازگشت", "tool:info")]]),
+        )
+        return
+
+    if data == "direct:tool:selfping":
+        task_id = await _enqueue_selfbot_task(
+            owner_id, owner_id, "selfbot_command", {"command": ".پینگ"}
+        )
+        await query.edit_message_text(
+            f"درخواست پینگ حساب شخصی ثبت شد (شناسه کار: {task_id})؛ نتیجه در Saved Messages ظاهر می‌شود.",
             reply_markup=_inline([[button("بازگشت", "menu:tools")]]),
         )
         return
