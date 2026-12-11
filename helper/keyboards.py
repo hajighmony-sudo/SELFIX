@@ -19,6 +19,7 @@ def main_menu():
         [_btn("🛡 امنیت و محافظت", "menu_security"), _btn("👥 گروه و کانال", "menu_group")],
         [_btn("📥 رسانه و دانلود", "menu_media"), _btn("🧰 جعبه ابزار", "menu_tools")],
         [_btn("🤖 هوش مصنوعی", "menu_ai"), _btn("🧠 متخصص‌ها", "menu_specialist")],
+        [_btn("🩺 وضعیت کامل سیستم", "system_status")],
         [_btn("☁️ وضعیت Cloudflare", "cloudflare_status")],
         [_btn("🔌 وضعیت و اتصال سلف", "self_status"), _btn("📱 دستگاه‌های فعال", "self_devices")],
         [_btn("🔗 اتصال حساب با QR", "self_connect_qr")],
@@ -186,7 +187,8 @@ def dashboard_menu(is_admin: bool = False):
     """Classic persistent Telegram reply-keyboard dashboard."""
     rows = [
         [KeyboardButton("🧩 پنل امکانات"), KeyboardButton("🔗 اتصال سلف")],
-        [KeyboardButton("📊 وضعیت سلف"), KeyboardButton("📚 راهنما")],
+        [KeyboardButton("📊 وضعیت سلف"), KeyboardButton("🩺 وضعیت کامل سیستم")],
+        [KeyboardButton("📚 راهنما")],
     ]
     if is_admin:
         rows.insert(0, [KeyboardButton("➕ افزودن"), KeyboardButton("👥 مدیریت کاربران")])
