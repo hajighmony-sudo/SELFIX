@@ -37,6 +37,31 @@ class MessagingService:
         self._running_online = False
         self._secretary_last_sent = {}
 
+    def _prune_secretary_cooldowns(
+        self,
+        now: float,
+        *,
+        incoming_chat_id: int = None,
+        max_entries: int = 1000,
+        max_age_seconds: float = 3600,
+    ) -> None:
+        """Keep per-chat secretary cooldown state bounded during long-running sessions."""
+        stale_chats = [
+            chat_id
+            for chat_id, sent_at in self._secretary_last_sent.items()
+            if now - sent_at >= max_age_seconds
+        ]
+        for chat_id in stale_chats:
+            self._secretary_last_sent.pop(chat_id, None)
+
+        if incoming_chat_id not in self._secretary_last_sent:
+            while len(self._secretary_last_sent) >= max_entries:
+                oldest_chat = min(
+                    self._secretary_last_sent,
+                    key=self._secretary_last_sent.get,
+                )
+                self._secretary_last_sent.pop(oldest_chat, None)
+
     # ---------- Secretary ----------
     async def set_secretary(self, user_id: int, enabled: bool = None, text: str = None, delay: int = None):
         async with AsyncSessionLocal() as session:
@@ -71,6 +96,7 @@ class MessagingService:
         await asyncio.sleep(delay)
         now = asyncio.get_running_loop().time()
         chat_id = event.chat_id
+        self._prune_secretary_cooldowns(now, incoming_chat_id=chat_id)
         last_sent = self._secretary_last_sent.get(chat_id, 0)
         if now - last_sent < max(delay, 10):
             return
