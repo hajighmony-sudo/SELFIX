@@ -1,0 +1,103 @@
+"""
+Login Manager - لاگین با شماره + کد + ۲FA (بدون API از کاربر)
+"""
+import logging
+from telethon import TelegramClient
+from telethon.sessions import StringSession
+from telethon.errors import SessionPasswordNeededError, PhoneCodeInvalidError, PhoneNumberInvalidError
+from sqlalchemy import select
+from database.db import AsyncSessionLocal
+from database.models import SessionData
+from config.settings import settings
+
+logger = logging.getLogger(__name__)
+
+
+class LoginManager:
+    def __init__(self):
+        self._pending = {}  # user_id -> {client, phone, phone_code_hash}
+
+    async def start_login(self, user_id: int, phone: str):
+        """شروع لاگین - ارسال کد به شماره"""
+        try:
+            client = TelegramClient(
+                StringSession(),
+                settings.API_ID,
+                settings.API_HASH,
+            )
+            await client.connect()
+            result = await client.send_code_request(phone)
+            self._pending[user_id] = {
+                "client": client,
+                "phone": phone,
+                "phone_code_hash": result.phone_code_hash,
+            }
+            return True, "✅ کد تایید به تلگرام شما ارسال شد.\nکد را ارسال کنید:"
+        except PhoneNumberInvalidError:
+            return False, "❌ شماره نامعتبر است. با کد کشور وارد کنید (مثال +98912...)"
+        except Exception as e:
+            logger.error(f"start_login error: {e}")
+            return False, f"❌ خطا: {e}"
+
+    async def verify_code(self, user_id: int, code: str):
+        """تایید کد ورودی"""
+        data = self._pending.get(user_id)
+        if not data:
+            return False, "جلسه لاگین پیدا نشد. /login را دوباره شروع کنید.", None
+        client: TelegramClient = data["client"]
+        try:
+            await client.sign_in(
+                phone=data["phone"],
+                code=code,
+                phone_code_hash=data["phone_code_hash"],
+            )
+            session_string = client.session.save()
+            await self._save_session(user_id, data["phone"], session_string)
+            await client.disconnect()
+            del self._pending[user_id]
+            return True, "✅ لاگین موفق! سلف آماده است.\nحالا run_selfbot.py را اجرا کنید.", session_string
+        except SessionPasswordNeededError:
+            return False, "🔒 این اکانت رمز دو مرحله‌ای (۲FA) دارد.\nرمز را ارسال کنید:", None
+        except PhoneCodeInvalidError:
+            return False, "❌ کد نادرست است. دوباره تلاش کنید.", None
+        except Exception as e:
+            logger.error(f"verify_code error: {e}")
+            return False, f"❌ خطا: {e}", None
+
+    async def verify_password(self, user_id: int, password: str):
+        """تایید رمز دو مرحله‌ای"""
+        data = self._pending.get(user_id)
+        if not data:
+            return False, "جلسه لاگین پیدا نشد.", None
+        client: TelegramClient = data["client"]
+        try:
+            await client.sign_in(password=password)
+            session_string = client.session.save()
+            await self._save_session(user_id, data["phone"], session_string)
+            await client.disconnect()
+            del self._pending[user_id]
+            return True, "✅ لاگین با ۲FA موفق! سلف آماده است.", session_string
+        except Exception as e:
+            logger.error(f"verify_password error: {e}")
+            return False, f"❌ رمز نادرست یا خطا: {e}", None
+
+    async def _save_session(self, user_id: int, phone: str, session_string: str):
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(SessionData).where(SessionData.user_id == user_id))
+            sd = result.scalar_one_or_none()
+            if not sd:
+                sd = SessionData(user_id=user_id)
+                session.add(sd)
+            sd.phone = phone
+            sd.session_string = session_string
+            sd.is_active = True
+            await session.commit()
+
+    async def get_session(self, user_id: int) -> str | None:
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(SessionData).where(SessionData.user_id == user_id, SessionData.is_active == True))
+            sd = result.scalar_one_or_none()
+            return sd.session_string if sd else None
+
+
+login_manager = LoginManager()
