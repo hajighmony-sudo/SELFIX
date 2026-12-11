@@ -2454,6 +2454,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         rows = [
             [InlineKeyboardButton("🔗 اتصال با QR", callback_data="self_connect_qr")],
             [InlineKeyboardButton("📱 دستگاه‌ها و نشست‌ها", callback_data="self_devices")],
+            [InlineKeyboardButton("🩺 گزارش زنده از سلف", callback_data="self_status_live")],
             [InlineKeyboardButton("🔙 منوی اصلی", callback_data="back_main")],
         ]
         await query.edit_message_text(
@@ -2462,6 +2463,22 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "برای اتصال، QR را با برنامه رسمی تلگرام اسکن کن. کد ورود و رمز دومرحله‌ای را به هلپر نفرست. "
             "API_ID و API_HASH همچنان لازم‌اند، اما فقط در Secretهای خصوصی میزبان قرار می‌گیرند.",
             reply_markup=_inline(rows), parse_mode="Markdown"
+        )
+    elif data == "self_status_live":
+        session = await login_manager.get_session(query.from_user.id)
+        if not session:
+            await query.edit_message_text("نشست حساب ثبت نشده است؛ ابتدا با QR متصل شو.", reply_markup=back_main())
+            return
+        if not await is_runtime_enabled(query.from_user.id):
+            await query.edit_message_text("اجرای سلف این حساب خاموش است؛ ابتدا /start را در گفتگوی خصوصی هلپر بفرست.", reply_markup=back_main())
+            return
+        task_id = await _enqueue_selfbot_task(
+            query.from_user.id, query.from_user.id, "selfbot_command",
+            {"command": ".وضعیت سلف"},
+        )
+        await query.edit_message_text(
+            f"درخواست گزارش زنده ثبت شد (شناسه کار: {task_id}). نتیجه در Saved Messages حساب شخصی نمایش داده می‌شود.",
+            reply_markup=back_main(),
         )
     else:
         await query.edit_message_text("🚧 این گزینه هنوز handler اجرایی ندارد.", reply_markup=back_main())
