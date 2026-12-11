@@ -113,17 +113,48 @@ class ProfileService:
     async def enable_clock(self, user_id: int, in_name: bool = True, in_bio: bool = False):
         if not in_name and not in_bio:
             raise ValueError("ساعت باید حداقل در اسم یا بیو نمایش داده شود")
-        await self.save_original_name_bio(user_id)
+
+        me = await self.client.get_me()
+        full = await self.client(functions.users.GetFullUserRequest(me))
+        current_bio = getattr(full.full_user, "about", "") or ""
+        restore = {}
+
         async with AsyncSessionLocal() as session:
             result = await session.execute(
                 select(UserSettings).where(UserSettings.user_id == user_id)
             )
-            obj = result.scalar_one()
+            obj = result.scalar_one_or_none()
+            if obj is None:
+                obj = UserSettings(user_id=user_id)
+                session.add(obj)
+
+            was_enabled = bool(obj.clock_enabled)
+            had_name_clock = bool(obj.clock_in_name)
+            had_bio_clock = bool(obj.clock_in_bio)
+
+            # Restore a field when switching the clock away from it.
+            if was_enabled and had_name_clock and not in_name:
+                if obj.original_first_name is not None:
+                    restore["first_name"] = obj.original_first_name
+                obj.original_first_name = None
+            if was_enabled and had_bio_clock and not in_bio:
+                if obj.original_bio is not None:
+                    restore["about"] = obj.original_bio
+                obj.original_bio = None
+
+            # Snapshot newly enabled fields from their current, unmodified values.
+            if in_name and (not was_enabled or not had_name_clock):
+                obj.original_first_name = me.first_name or ""
+            if in_bio and (not was_enabled or not had_bio_clock):
+                obj.original_bio = current_bio
+
             obj.clock_enabled = True
             obj.clock_in_name = in_name
             obj.clock_in_bio = in_bio
             await session.commit()
 
+        if restore:
+            await self.client(UpdateProfileRequest(**restore))
         if self._clock_task is None or self._clock_task.done():
             self._running = True
             self._clock_task = asyncio.create_task(self._clock_loop(user_id))
