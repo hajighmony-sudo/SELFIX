@@ -496,6 +496,41 @@ class SelfBot:
                 reply_to=reply_to,
             )
 
+        # ---- قالب‌بندی پیام‌های خروجی ----
+        @c.on(self.cmd(r"^(?:\.?فرمت|\.?format)\s+(بولد|ایتالیک|زیرخط|خطخورده|مونو|اسپویلر|عادی|bold|italic|underline|strike|code|spoiler|normal)$"))
+        async def text_format_cmd(event):
+            me = await c.get_me()
+            requested = event.pattern_match.group(1).lower()
+            mapping = {
+                "بولد": "bold", "ایتالیک": "italic", "زیرخط": "underline",
+                "خطخورده": "strike", "مونو": "code", "اسپویلر": "spoiler",
+                "عادی": "normal",
+            }
+            fmt = mapping.get(requested, requested)
+            await self.messaging.set_text_format(me.id, fmt)
+            labels = {
+                "bold": "بولد", "italic": "ایتالیک", "underline": "زیرخط",
+                "strike": "خط‌خورده", "code": "مونو", "spoiler": "اسپویلر",
+                "normal": "عادی (خاموش)",
+            }
+            await event.edit(f"✅ قالب پیام‌های بعدی: {labels[fmt]}")
+
+        @c.on(events.NewMessage(outgoing=True, pattern=re.compile(r"^(?!\\.).+", re.S)))
+        async def format_outgoing_message(event):
+            raw = event.raw_text or ""
+            if not raw or raw.startswith(("/", ".")) or re.match(r"^(?:فرمت|format)\\s", raw, re.I):
+                return
+            try:
+                me = await c.get_me()
+                fmt = await self.messaging.get_text_format(me.id)
+                if fmt == "normal":
+                    return
+                formatted = self.messaging.apply_format(raw, fmt)
+                if formatted != raw:
+                    await event.edit(formatted, parse_mode="html")
+            except Exception:
+                logger.exception("Could not apply outgoing text format")
+
         # ---- incoming ----
         @c.on(events.NewMessage(incoming=True))
         async def incoming(event):
