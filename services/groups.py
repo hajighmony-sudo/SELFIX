@@ -8,7 +8,7 @@ from collections import defaultdict, deque
 from telethon import TelegramClient, functions, types
 from sqlalchemy import select, delete, and_
 from database.db import AsyncSessionLocal
-from database.models import GroupSettings, FilteredWord
+from database.models import GroupSettings, GroupAntiSpamConfig, FilteredWord
 
 logger = logging.getLogger(__name__)
 
@@ -19,45 +19,92 @@ class GroupsService:
         self.spam_tracker = defaultdict(lambda: deque(maxlen=50))
         self.spam_limits = {}
 
+    @staticmethod
+    def normalize_anti_spam_limits(max_messages: int = 5, window_seconds: int = 6):
+        """Keep configured rate limits inside safe operational bounds."""
+        return (
+            max(2, min(int(max_messages), 20)),
+            max(2, min(int(window_seconds), 60)),
+        )
+
     async def set_anti_spam(
         self, user_id: int, chat_id: int, enabled: bool,
         max_messages: int = 5, window_seconds: int = 6
     ):
+        count, window = self.normalize_anti_spam_limits(max_messages, window_seconds)
         async with AsyncSessionLocal() as session:
             result = await session.execute(
                 select(GroupSettings).where(
                     and_(GroupSettings.user_id == user_id, GroupSettings.chat_id == chat_id)
                 )
             )
-            g = result.scalar_one_or_none()
-            if not g:
-                g = GroupSettings(user_id=user_id, chat_id=chat_id)
-                session.add(g)
-            g.anti_spam = enabled
-            await session.commit()
-        if enabled:
-            self.spam_limits[chat_id] = (
-                max(2, min(int(max_messages), 20)),
-                max(2, min(int(window_seconds), 60)),
+            group = result.scalar_one_or_none()
+            if not group:
+                group = GroupSettings(user_id=user_id, chat_id=chat_id)
+                session.add(group)
+            group.anti_spam = enabled
+
+            config_result = await session.execute(
+                select(GroupAntiSpamConfig).where(
+                    and_(
+                        GroupAntiSpamConfig.user_id == user_id,
+                        GroupAntiSpamConfig.chat_id == chat_id,
+                    )
+                )
             )
+            config = config_result.scalar_one_or_none()
+            if config is None:
+                config = GroupAntiSpamConfig(
+                    user_id=user_id,
+                    chat_id=chat_id,
+                    max_messages=count,
+                    window_seconds=window,
+                )
+                session.add(config)
+            else:
+                config.max_messages = count
+                config.window_seconds = window
+            await session.commit()
+
+        key = (user_id, chat_id)
+        if enabled:
+            self.spam_limits[key] = (count, window)
         else:
-            self.spam_limits.pop(chat_id, None)
-            for key in [key for key in self.spam_tracker if key[0] == chat_id]:
-                self.spam_tracker.pop(key, None)
+            self.spam_limits.pop(key, None)
+            for tracker_key in [item for item in self.spam_tracker if item[0] == chat_id]:
+                self.spam_tracker.pop(tracker_key, None)
         return True
 
     async def check_anti_spam(self, event, me_id: int) -> bool:
         if not event.is_group or event.out or not event.sender_id or event.sender_id == me_id:
             return False
+
         async with AsyncSessionLocal() as session:
-            result = await session.execute(select(GroupSettings).where(
-                and_(GroupSettings.user_id == me_id, GroupSettings.chat_id == event.chat_id)
-            ))
+            result = await session.execute(
+                select(GroupSettings).where(
+                    and_(GroupSettings.user_id == me_id, GroupSettings.chat_id == event.chat_id)
+                )
+            )
             group_settings = result.scalar_one_or_none()
             if not group_settings or not group_settings.anti_spam:
                 return False
 
-        limit, window = self.spam_limits.get(event.chat_id, (5, 6))
+            config_result = await session.execute(
+                select(GroupAntiSpamConfig).where(
+                    and_(
+                        GroupAntiSpamConfig.user_id == me_id,
+                        GroupAntiSpamConfig.chat_id == event.chat_id,
+                    )
+                )
+            )
+            config = config_result.scalar_one_or_none()
+
+        limits = self.normalize_anti_spam_limits(
+            config.max_messages if config else 5,
+            config.window_seconds if config else 6,
+        )
+        self.spam_limits[(me_id, event.chat_id)] = limits
+        limit, window = limits
         now = time.monotonic()
         key = (event.chat_id, event.sender_id)
         timestamps = self.spam_tracker[key]
@@ -68,7 +115,10 @@ class GroupsService:
         if len(timestamps) <= limit:
             if len(self.spam_tracker) > 5000:
                 cutoff = now - window
-                stale = [k for k, values in self.spam_tracker.items() if not values or values[-1] < cutoff]
+                stale = [
+                    tracker_key for tracker_key, values in self.spam_tracker.items()
+                    if not values or values[-1] < cutoff
+                ]
                 for stale_key in stale[:1000]:
                     self.spam_tracker.pop(stale_key, None)
             return False
@@ -86,13 +136,13 @@ class GroupsService:
                     and_(GroupSettings.user_id == user_id, GroupSettings.chat_id == chat_id)
                 )
             )
-            g = result.scalar_one_or_none()
-            if not g:
-                g = GroupSettings(user_id=user_id, chat_id=chat_id)
-                session.add(g)
-            g.force_join = enabled
+            group = result.scalar_one_or_none()
+            if not group:
+                group = GroupSettings(user_id=user_id, chat_id=chat_id)
+                session.add(group)
+            group.force_join = enabled
             if channel:
-                g.force_join_channel = channel.lstrip("@")
+                group.force_join_channel = channel.lstrip("@")
             await session.commit()
         return True
 
@@ -103,11 +153,11 @@ class GroupsService:
                     and_(GroupSettings.user_id == user_id, GroupSettings.chat_id == chat_id)
                 )
             )
-            g = result.scalar_one_or_none()
-            if not g:
-                g = GroupSettings(user_id=user_id, chat_id=chat_id)
-                session.add(g)
-            g.word_filter = enabled
+            group = result.scalar_one_or_none()
+            if not group:
+                group = GroupSettings(user_id=user_id, chat_id=chat_id)
+                session.add(group)
+            group.word_filter = enabled
             await session.commit()
         return True
 
@@ -125,17 +175,17 @@ class GroupsService:
             existing = result.scalar_one_or_none()
             if existing:
                 return existing.id
-            fw = FilteredWord(user_id=user_id, word=word, chat_id=chat_id)
-            session.add(fw)
+            filtered_word = FilteredWord(user_id=user_id, word=word, chat_id=chat_id)
+            session.add(filtered_word)
             await session.commit()
-            return fw.id
+            return filtered_word.id
 
     async def list_filtered_words(self, user_id: int, chat_id: int = None):
         async with AsyncSessionLocal() as session:
-            q = select(FilteredWord).where(FilteredWord.user_id == user_id)
+            query = select(FilteredWord).where(FilteredWord.user_id == user_id)
             if chat_id is not None:
-                q = q.where(FilteredWord.chat_id == chat_id)
-            result = await session.execute(q)
+                query = query.where(FilteredWord.chat_id == chat_id)
+            result = await session.execute(query)
             return result.scalars().all()
 
     async def remove_filtered_word(self, user_id: int, word_id: int, chat_id: int = None):
@@ -149,10 +199,10 @@ class GroupsService:
 
     async def clear_filtered_words(self, user_id: int, chat_id: int = None):
         async with AsyncSessionLocal() as session:
-            q = delete(FilteredWord).where(FilteredWord.user_id == user_id)
+            query = delete(FilteredWord).where(FilteredWord.user_id == user_id)
             if chat_id is not None:
-                q = q.where(FilteredWord.chat_id == chat_id)
-            await session.execute(q)
+                query = query.where(FilteredWord.chat_id == chat_id)
+            await session.execute(query)
             await session.commit()
         return True
 
@@ -161,9 +211,11 @@ class GroupsService:
             return False
         text = event.raw_text.casefold()
         async with AsyncSessionLocal() as session:
-            settings_result = await session.execute(select(GroupSettings).where(
-                and_(GroupSettings.user_id == me_id, GroupSettings.chat_id == event.chat_id)
-            ))
+            settings_result = await session.execute(
+                select(GroupSettings).where(
+                    and_(GroupSettings.user_id == me_id, GroupSettings.chat_id == event.chat_id)
+                )
+            )
             group_settings = settings_result.scalar_one_or_none()
             if not group_settings or not group_settings.word_filter:
                 return False
@@ -171,25 +223,27 @@ class GroupsService:
                 select(FilteredWord).where(FilteredWord.user_id == me_id)
             )
             words = result.scalars().all()
-        for w in words:
-            if w.chat_id and w.chat_id != event.chat_id:
+        for item in words:
+            if item.chat_id is not None and item.chat_id != event.chat_id:
                 continue
-            if w.word and w.word.casefold() in text:
+            if item.word and item.word.casefold() in text:
                 return True
         return False
 
     async def tag_admins(self, chat_id: int) -> str:
         try:
-            participants = await self.client.get_participants(chat_id, filter=types.ChannelParticipantsAdmins)
+            participants = await self.client.get_participants(
+                chat_id, filter=types.ChannelParticipantsAdmins
+            )
             tags = []
-            for p in participants:
-                if p.bot:
+            for participant in participants:
+                if participant.bot:
                     continue
-                name = p.first_name or "Admin"
-                tags.append(f"[{name}](tg://user?id={p.id})")
+                name = participant.first_name or "Admin"
+                tags.append(f"[{name}](tg://user?id={participant.id})")
             if not tags:
                 return "ادمینی پیدا نشد."
             return "🏷 **ادمین‌ها:**\n" + " ".join(tags)
-        except Exception as e:
-            logger.error(f"Tag admins error: {e}")
-            return f"❌ خطا: {e}"
+        except Exception:
+            logger.exception("Tag admins failed")
+            return "❌ دریافت فهرست ادمین‌ها ممکن نشد."
