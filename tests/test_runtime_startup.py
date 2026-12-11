@@ -40,11 +40,12 @@ class RuntimeStartupTests(unittest.IsolatedAsyncioTestCase):
             calls.append(("client", session_string))
 
         with patch.object(runtime, "init_db", side_effect=initialize_database), patch.object(
-            runtime, "is_runtime_enabled", side_effect=[True, False]
+            runtime, "is_runtime_enabled", side_effect=[True, False, False]
         ), patch.object(runtime.login_manager, "get_session", side_effect=get_session), patch.object(
             runtime, "run_selfbot", side_effect=start_client
-        ):
-            await runtime.main()
+        ), patch.object(runtime.asyncio, "sleep", side_effect=asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError):
+                await runtime.main()
 
         self.assertEqual(calls, ["database", "session", ("client", "test-session")])
 
