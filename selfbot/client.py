@@ -3,6 +3,7 @@ Self Client - هسته اصلی
 دستورات با نقطه `.` — فارسی + انگلیسی (سبک tgself)
 """
 import asyncio
+import json
 import logging
 import re
 from telethon import TelegramClient, events, types
@@ -10,7 +11,7 @@ from telethon.sessions import StringSession
 from sqlalchemy import select
 from config.settings import settings
 from database.db import init_db, AsyncSessionLocal
-from database.models import ContactLabel, SilenceList, GroupSettings, FilteredWord
+from database.models import ContactLabel, SilenceList, GroupSettings, FilteredWord, SelfbotTask
 from services.profile import ProfileService
 from services.messaging import MessagingService
 from services.security import SecurityService
@@ -888,6 +889,7 @@ class SelfBot:
                     except Exception:
                         logger.debug("Could not delete filtered message", exc_info=True)
                     return
+            await self.messaging.handle_action(event)
             await self.messaging.handle_auto_seen(event)
             await self.messaging.handle_auto_reply(event)
             await self.messaging.handle_auto_react(event)
@@ -927,6 +929,79 @@ class SelfBot:
         async def edited(event):
             await self.security.handle_edited(event)
 
+    async def run_control_tasks(self, owner_id: int):
+        """Execute durable jobs submitted by the helper bot using the live user session."""
+        while True:
+            task_id = None
+            task_type = None
+            chat_id = None
+            payload_text = "{}"
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(
+                    select(SelfbotTask)
+                    .where(SelfbotTask.owner_id == owner_id, SelfbotTask.status == "pending")
+                    .order_by(SelfbotTask.created_at.asc(), SelfbotTask.id.asc())
+                    .limit(1)
+                )
+                task = result.scalar_one_or_none()
+                if task is not None:
+                    task.status = "running"
+                    await session.commit()
+                    task_id = task.id
+                    task_type = task.task_type
+                    chat_id = task.chat_id
+                    payload_text = task.payload or "{}"
+
+            if task_id is None:
+                await asyncio.sleep(1)
+                continue
+
+            ok = False
+            detail = "نوع کار پشتیبانی نمی‌شود"
+            try:
+                payload = json.loads(payload_text)
+                if task_type == "media_url_download":
+                    ok, detail = await self.media.download_from_url(
+                        payload.get("url", ""), chat_id=chat_id
+                    )
+                elif task_type == "media_message_link":
+                    ok, detail = await self.media.download_message_link(
+                        payload.get("url", ""), chat_id=chat_id
+                    )
+                elif task_type == "media_video_note_link":
+                    ok, detail = await self.media.video_note_from_message_link(
+                        payload.get("url", ""), chat_id=chat_id
+                    )
+                else:
+                    detail = "نوع کار ناشناخته است"
+            except Exception as exc:
+                logger.exception("Selfbot control task %s failed", task_id)
+                detail = str(exc)[:240]
+
+            async with AsyncSessionLocal() as session:
+                result = await session.execute(
+                    select(SelfbotTask).where(
+                        SelfbotTask.id == task_id,
+                        SelfbotTask.owner_id == owner_id,
+                    )
+                )
+                task = result.scalar_one_or_none()
+                if task is not None:
+                    task.status = "done" if ok else "failed"
+                    task.result = str(detail)[:500]
+                    await session.commit()
+
+            try:
+                prefix = "✅" if ok else "❌"
+                readable = (
+                    "دانلود رسانه انجام شد." if task_type in {"media_url_download", "media_message_link"} and ok
+                    else "ویدیو گرد ساخته و ارسال شد." if task_type == "media_video_note_link" and ok
+                    else str(detail)[:220]
+                )
+                await self.client.send_message(chat_id, prefix + " " + readable)
+            except Exception:
+                logger.warning("Could not send result for selfbot task %s", task_id, exc_info=True)
+
     async def start(self):
         await init_db()
         await self.client.start()
@@ -941,6 +1016,7 @@ class SelfBot:
         except Exception:
             logger.exception("Could not resume saved messaging automations")
         self.timer_task = asyncio.create_task(self.utility.run_timer_worker())
+        self.control_task = asyncio.create_task(self.run_control_tasks(me.id))
         if self.cloudflare_sync.enabled:
             self.cloudflare_task = asyncio.create_task(self.cloudflare_sync.run())
             logger.info("Cloudflare heartbeat enabled")
@@ -949,7 +1025,7 @@ class SelfBot:
         try:
             await self.client.run_until_disconnected()
         finally:
-            tasks = [task for task in (self.cloudflare_task, self.timer_task) if task]
+            tasks = [task for task in (self.cloudflare_task, self.timer_task, self.control_task) if task]
             for task in tasks:
                 if not task.done():
                     task.cancel()
