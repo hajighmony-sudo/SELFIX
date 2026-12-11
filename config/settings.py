@@ -23,6 +23,11 @@ class Settings(BaseSettings):
 
     # Optional AI: Fernet key used to encrypt provider API keys in SQLite.
     AI_ENCRYPTION_KEY: Optional[str] = None
+    # Prefer host environment secrets for AI providers; never send API keys in Telegram.
+    GEMINI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: Optional[str] = None
+    DEEPSEEK_API_KEY: Optional[str] = None
+    XAI_API_KEY: Optional[str] = None
 
     # Optional Cloudflare heartbeat; disabled unless URL and token are configured.
     CLOUDFLARE_API_URL: Optional[str] = None
