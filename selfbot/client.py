@@ -536,6 +536,10 @@ class SelfBot:
             await self.profile.resume_clock(me.id)
         except Exception:
             logger.exception("Could not resume saved profile clock")
+        try:
+            await self.messaging.resume_automations(me.id)
+        except Exception:
+            logger.exception("Could not resume saved messaging automations")
         logger.info("SelfBot started as %s (%s)", me.first_name, me.id)
         print(f"✅ سلف روشن: {me.first_name} | {me.id}")
         await self.client.run_until_disconnected()
