@@ -90,23 +90,48 @@ jobs:
         run: |
           set -euo pipefail
           API="https://api.telegram.org/bot${BOT_TOKEN}"
-          echo "Checking Telegram bot credentials..."
-          ME="$(curl --retry 3 --retry-all-errors --connect-timeout 15 --max-time 40 --silent --show-error "${API}/getMe")"
-          echo "${ME}" | jq -e '.ok == true' >/dev/null || {
-            echo "${ME}" | jq -r '.description // "Telegram getMe failed"'
-            exit 1
-          }
-          echo "Telegram bot authentication succeeded."
 
-          echo "Registering webhook..."
-          RESULT="$(curl --retry 3 --retry-all-errors --connect-timeout 15 --max-time 40 \
-            --silent --show-error --request POST "${API}/setWebhook" \
-            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
-            --data-urlencode "secret_token=${WEBHOOK_SECRET}" \
-            --data-urlencode 'allowed_updates=["message","callback_query"]' \
-            --data-urlencode "drop_pending_updates=false")"
-          echo "${RESULT}" | jq -e '.ok == true' >/dev/null || {
-            echo "${RESULT}" | jq -r '.description // "Telegram setWebhook failed"'
-            exit 1
+          telegram_get_me() {
+            local attempt response
+            for attempt in 1 2 3 4 5 6; do
+              echo "Checking Telegram bot credentials (attempt ${attempt}/6)..."
+              if response="$(curl --connect-timeout 15 --max-time 40 --silent --show-error "${API}/getMe")"; then
+                if echo "${response}" | jq -e '.ok == true' >/dev/null; then
+                  echo "Telegram bot authentication succeeded."
+                  return 0
+                fi
+                echo "${response}" | jq -r '.description // "Telegram getMe failed"'
+                return 1
+              fi
+              echo "Telegram API connection failed; retrying after DNS/network recovery."
+              sleep $((attempt * 5))
+            done
+            echo "::error::Could not reach api.telegram.org after 6 attempts."
+            return 1
           }
-          echo "Telegram webhook registered successfully."
+
+          register_webhook() {
+            local attempt response
+            for attempt in 1 2 3 4 5 6 7 8; do
+              echo "Registering webhook (attempt ${attempt}/8)..."
+              if response="$(curl --connect-timeout 15 --max-time 45 --silent --show-error --request POST "${API}/setWebhook" \
+                --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
+                --data-urlencode "secret_token=${WEBHOOK_SECRET}" \
+                --data-urlencode 'allowed_updates=["message","callback_query"]' \
+                --data-urlencode "drop_pending_updates=false")"; then
+                if echo "${response}" | jq -e '.ok == true' >/dev/null; then
+                  echo "Telegram webhook registered successfully."
+                  return 0
+                fi
+                echo "${response}" | jq -r '.description // "Telegram setWebhook failed"'
+                return 1
+              fi
+              echo "Telegram API connection failed; retrying after DNS/network recovery."
+              sleep $((attempt * 5))
+            done
+            echo "::error::Could not register webhook after 8 attempts."
+            return 1
+          }
+
+          telegram_get_me
+          register_webhook
