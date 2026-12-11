@@ -955,13 +955,18 @@ async def _direct_panel_callback(query, context, data: str):
             replies = list(items.scalars().all())
         enabled = bool(cfg.auto_reply_enabled) if cfg else True
         rows = [[button("روشن", "set:autoreply:on"), button("خاموش", "set:autoreply:off")],
-                [button("افزودن پاسخ", "input:auto_reply"), button("پاک‌کردن همه", "autoreply:clear")]]
+                [button("افزودن پاسخ", "input:auto_reply"), button("پاک‌کردن همه", "autoreply:clear")],
+                [button("تطبیق شامل", "autoreply:match:contains"),
+                 button("تطبیق دقیق", "autoreply:match:exact"),
+                 button("شروع متن", "autoreply:match:startswith")]]
+        match_mode = next((item.match_type for item in replies if item.match_type), "contains")
         for item in replies:
             rows.append([button("حذف: " + item.keyword[:24], "autoreply:delete:" + str(item.id))])
         rows.append([button("بازگشت", "back:messaging")])
         summary = "\n".join(f"• {x.keyword} → {x.reply_text[:45]}" for x in replies) or "هنوز پاسخی ثبت نشده است."
         await query.edit_message_text(
-            "پاسخ خودکار: " + ("روشن" if enabled else "خاموش") + "\n" + summary,
+            "پاسخ خودکار: " + ("روشن" if enabled else "خاموش") +
+            f"\nحالت تطبیق: {match_mode}\n" + summary,
             reply_markup=_inline(rows),
         )
         return
@@ -1485,6 +1490,19 @@ async def _direct_panel_callback(query, context, data: str):
     if data == "direct:autoreply:clear":
         async with AsyncSessionLocal() as session:
             await session.execute(delete(AutoReply).where(AutoReply.user_id == owner_id))
+            await session.commit()
+        await _direct_panel_callback(query, context, "direct:menu:autoreply")
+        return
+
+    if data.startswith("direct:autoreply:match:"):
+        mode = data.rsplit(":", 1)[1]
+        if mode not in {"contains", "exact", "startswith"}:
+            await query.edit_message_text("حالت تطبیق نامعتبر است.")
+            return
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(select(AutoReply).where(AutoReply.user_id == owner_id))
+            for item in result.scalars().all():
+                item.match_type = mode
             await session.commit()
         await _direct_panel_callback(query, context, "direct:menu:autoreply")
         return
