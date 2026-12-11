@@ -100,6 +100,14 @@ class MediaService:
             await status.edit(f"Error: {e}")
             return False, str(e)
 
+    async def download_reply(self, event):
+        """Backward-compatible alias for the reply download command."""
+        return await self.download_replied(event)
+
+    async def send_as_video_note(self, event):
+        """Backward-compatible alias for the video-note command."""
+        return await self.to_video_note(event)
+
     async def to_video_note(self, event):
         if not event.is_reply:
             return False, "Reply to a video"
