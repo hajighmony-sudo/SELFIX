@@ -1971,16 +1971,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.edit_message_text("از منوی اصلی یک بخش را انتخاب کن.", reply_markup=main_menu())
         return
-    if data == "self_devices":
-        task_id = await _enqueue_selfbot_task(
-            query.from_user.id, query.from_user.id, "selfbot_command", {"command": ".devices"}
-        )
-        await query.edit_message_text(
-            f"درخواست فهرست نشست‌ها و دستگاه‌های حساب ثبت شد (شناسه کار: {task_id}).\n"
-            "گزارش در Saved Messages حساب متصل قرار می‌گیرد.",
-            reply_markup=back_main(),
-        )
-        return
     if data == "self_connect_qr":
         ok, message, qr_image = await login_manager.start_qr_login(query.from_user.id)
         if not ok or qr_image is None:
