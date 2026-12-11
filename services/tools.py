@@ -75,6 +75,28 @@ def _safe_calculate(expression: str):
     return visit(tree)
 
 
+_WEATHER_CODES = {
+    0: "آسمان صاف", 1: "عمدتاً صاف", 2: "نیمه‌ابری", 3: "ابری",
+    45: "مه", 48: "مه یخ‌زده",
+    51: "نم‌نم باران سبک", 53: "نم‌نم باران", 55: "نم‌نم باران شدید",
+    56: "باران یخ‌زده سبک", 57: "باران یخ‌زده",
+    61: "باران سبک", 63: "باران", 65: "باران شدید",
+    66: "باران یخ‌زده سبک", 67: "باران یخ‌زده شدید",
+    71: "برف سبک", 73: "برف", 75: "برف شدید", 77: "دانه‌های برف",
+    80: "رگبار باران سبک", 81: "رگبار باران", 82: "رگبار شدید",
+    85: "رگبار برف سبک", 86: "رگبار برف شدید",
+     95: "رعدوبرق", 96: "رعدوبرق همراه تگرگ سبک", 99: "رعدوبرق همراه تگرگ",
+}
+
+
+def weather_description(code):
+    """Return a Persian label for a WMO weather interpretation code."""
+    try:
+        return _WEATHER_CODES.get(int(code), "وضعیت نامشخص")
+    except (TypeError, ValueError):
+        return "وضعیت نامشخص"
+
+
 class ToolsService:
     def __init__(self, client: TelegramClient):
         self.client = client
@@ -151,3 +173,79 @@ class ToolsService:
             await event.reply(text, parse_mode="md")
         except Exception as e:
             await event.reply(f"❌ {e}")
+
+
+    async def weather(self, event, city: str):
+        """Fetch current conditions for a city using the fixed Open-Meteo endpoints."""
+        import aiohttp
+
+        city = (city or "").strip()
+        if not city or len(city) > 80 or any(ord(char) < 32 for char in city):
+            return await event.edit("❌ نام شهر باید بین ۱ تا ۸۰ نویسه باشد.")
+
+        timeout = aiohttp.ClientTimeout(total=12, connect=5)
+        try:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": city, "count": 1, "language": "fa", "format": "json"},
+                ) as response:
+                    if response.status != 200:
+                        return await event.edit("❌ سرویس مکان‌یابی موقتاً در دسترس نیست.")
+                    locations = (await response.json()).get("results") or []
+
+                if not locations:
+                    return await event.edit("❌ شهری با این نام پیدا نشد.")
+
+                place = locations[0]
+                latitude, longitude = place.get("latitude"), place.get("longitude")
+                if not isinstance(latitude, (int, float)) or not isinstance(longitude, (int, float)):
+                    return await event.edit("❌ مختصات شهر معتبر نیست.")
+
+                async with session.get(
+                    "https://api.open-meteo.com/v1/forecast",
+                    params={
+                        "latitude": latitude,
+                        "longitude": longitude,
+                        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+                        "timezone": "auto",
+                    },
+                ) as response:
+                    if response.status != 200:
+                        return await event.edit("❌ دریافت وضعیت هوا ناموفق بود.")
+                    data = await response.json()
+
+            current = data.get("current") or {}
+            temperature = current.get("temperature_2m")
+            if temperature is None:
+                return await event.edit("❌ اطلاعات فعلی هوا کامل نیست.")
+
+            place_name = place.get("name") or city
+            country = place.get("country") or ""
+            label = f"{place_name}، {country}" if country else place_name
+            apparent = current.get("apparent_temperature", "—")
+            humidity = current.get("relative_humidity_2m", "—")
+            wind = current.get("wind_speed_10m", "—")
+            precipitation = current.get("precipitation", "—")
+            description = weather_description(current.get("weather_code"))
+            observed = current.get("time", "")
+            message = (
+                f"🌦 **وضعیت هوای {label}**\n\n"
+                f"• وضعیت: {description}\n"
+                f"• دما: {temperature}°C\n"
+                f"• دمای احساسی: {apparent}°C\n"
+                f"• رطوبت: {humidity}%\n"
+                f"• سرعت باد: {wind} km/h\n"
+                f"• بارش: {precipitation} mm\n"
+                f"\n🕒 زمان محلی گزارش: {observed or 'نامشخص'}\n"
+                "_منبع: Open-Meteo؛ داده‌ها ممکن است با تأخیر به‌روزرسانی شوند._"
+            )
+            await event.edit(message, parse_mode="md")
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            await event.edit("❌ ارتباط با سرویس آب‌وهوا برقرار نشد؛ کمی بعد دوباره امتحان کن.")
+        except (ValueError, TypeError, KeyError):
+            logger.exception("Invalid weather response for city %r", city)
+            await event.edit("❌ پاسخ سرویس آب‌وهوا قابل پردازش نبود.")
+        except Exception:
+            logger.exception("Weather lookup failed for city %r", city)
+            await event.edit("❌ دریافت آب‌وهوا با خطای غیرمنتظره روبه‌رو شد.")
