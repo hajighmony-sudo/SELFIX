@@ -3,9 +3,9 @@
 """
 import asyncio
 import logging
-from telegram import Update
+from telegram import Update, InlineQueryResultArticle, InputTextMessageContent
 from telegram.ext import (
-    Application, CommandHandler, CallbackQueryHandler, MessageHandler,
+    Application, CommandHandler, CallbackQueryHandler, MessageHandler, InlineQueryHandler,
     ContextTypes, filters, ConversationHandler
 )
 from config.settings import settings
@@ -56,6 +56,29 @@ async def _login_alert_status(user_id: int) -> bool:
 
 def _is_owner(user_id):
     return user_id == settings.OWNER_ID
+
+
+async def inline_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Expose the same owner-only helper panel through Telegram inline mode."""
+    query = update.inline_query
+    if query is None or not _is_owner(query.from_user.id):
+        if query is not None:
+            await query.answer([], cache_time=0, is_personal=True)
+        return
+    requested = (query.query or "").strip().lower()
+    if requested not in {"", "panel", "/panel", "پنل"}:
+        await query.answer([], cache_time=0, is_personal=True)
+        return
+    result = InlineQueryResultArticle(
+        id="selfix-owner-panel",
+        title="🎛 SELFIX | پنل مدیریت",
+        description="ارسال پنل اصلی در همین گفتگو",
+        input_message_content=InputTextMessageContent(
+            "🎛 پنل مدیریت SELFIX\\nیک بخش را انتخاب کن."
+        ),
+        reply_markup=main_menu(),
+    )
+    await query.answer([result], cache_time=0, is_personal=True)
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -778,6 +801,7 @@ def main():
         },
         fallbacks=[CommandHandler("cancel", login_cancel)],
     )
+    application.add_handler(InlineQueryHandler(inline_panel))
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("panel", panel_command))
     application.add_handler(CommandHandler("help", help_command))
