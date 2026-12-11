@@ -371,7 +371,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "menu_ai":
         context.user_data.pop("awaiting_ai_key", None)
         await query.edit_message_text(
-            "🤖 **هوش مصنوعی (اختیاری)**\\nیکی از سرویس‌ها را انتخاب کن. برای هر سرویس باید کلید API اختصاصی خودت را وارد کنی. "
+            "🤖 **هوش مصنوعی (اختیاری)**\nیکی از سرویس‌ها را انتخاب کن. برای هر سرویس باید کلید API اختصاصی خودت را وارد کنی. "
             "کلید فقط در همین گفتگوی خصوصی دریافت، رمزنگاری و سپس پیام ورودی حذف می‌شود.",
             reply_markup=ai_menu(),
             parse_mode="Markdown",
@@ -383,7 +383,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             context.user_data["awaiting_ai_key"] = provider
             await query.edit_message_text(
-                f"🔑 کلید API سرویس {PROVIDERS[provider]['label']} را در همین گفتگوی خصوصی ارسال کن.\\n"
+                f"🔑 کلید API سرویس {PROVIDERS[provider]['label']} را در همین گفتگوی خصوصی ارسال کن.\n"
                 "پس از ذخیره، پیام حاوی کلید حذف می‌شود و کلید در پایگاه داده رمزنگاری خواهد شد. "
                 "کلید را در گروه یا گفتگوی سلف‌بات نفرست.",
                 reply_markup=back_to("menu_ai", "لغو"),
@@ -393,7 +393,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         configured = "، ".join(status["configured"]) or "هیچ‌کدام"
         active = status["active_provider"] or "تنظیم نشده"
         await query.edit_message_text(
-            f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\\nمدل فعال: {active}\\nمدل‌های متصل: {configured}",
+            f"وضعیت: {'روشن' if status['enabled'] else 'خاموش'}\nمدل فعال: {active}\nمدل‌های متصل: {configured}",
             reply_markup=ai_menu(),
         )
     elif data == "ai_disable":
@@ -401,7 +401,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("هوش مصنوعی خاموش شد. کلیدهای ذخیره‌شده حذف نشدند.", reply_markup=ai_menu())
     elif data == "menu_specialist":
         await query.edit_message_text(
-            "🧠 **متخصص**\\nیکی از نقش‌ها را انتخاب کن؛ سپس دستور نمایش‌داده‌شده را در گفتگوی سلف‌بات همراه درخواستت بفرست.",
+            "🧠 **متخصص**\nیکی از نقش‌ها را انتخاب کن؛ سپس دستور نمایش‌داده‌شده را در گفتگوی سلف‌بات همراه درخواستت بفرست.",
             reply_markup=specialist_menu(),
             parse_mode="Markdown",
         )
@@ -417,8 +417,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         command = examples.get(role)
         if command:
             await query.edit_message_text(
-                "این فرمان را در گفتگوی سلف‌بات ارسال کن:\\n" + command +
-                "\\nبرای اجرا باید ابتدا حداقل یک مدل در بخش AI متصل شده باشد.",
+                "این فرمان را در گفتگوی سلف‌بات ارسال کن:\n" + command +
+                "\nبرای اجرا باید ابتدا حداقل یک مدل در بخش AI متصل شده باشد.",
                 reply_markup=specialist_menu(),
             )
         else:
