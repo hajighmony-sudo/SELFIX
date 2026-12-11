@@ -10,7 +10,7 @@ import pytz
 from telegram import Update, InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler, MessageHandler, InlineQueryHandler,
-    ContextTypes, filters, ConversationHandler, ApplicationHandlerStop, TypeHandler
+    ContextTypes, filters, ApplicationHandlerStop, TypeHandler
 )
 from config.settings import settings
 from helper.login import login_manager
@@ -33,8 +33,6 @@ from services.utility import parse_duration
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
-
-PHONE, CODE, PASSWORD = range(3)
 
 async def _user_settings(user_id: int):
     async with AsyncSessionLocal() as session:
