@@ -86,6 +86,14 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("🟢 `/online on|off`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
     elif data == "msg_action":
         await query.edit_message_text("⚡ `/action typing|record_voice|none`", reply_markup=back_to("menu_messaging"), parse_mode="Markdown")
+    elif data == "msg_textformat":
+        await query.edit_message_text(
+            "✍️ قالب‌بندی پیام‌های خروجی (ابتدا انتخاب کن):\n"
+            ".فرمت بولد | ایتالیک | زیرخط | خطخورده | مونو | اسپویلر | عادی\n"
+            "نمونه: .فرمت بولد\n"
+            "برای بازگشت به حالت معمول: .فرمت عادی",
+            reply_markup=back_to("menu_messaging"),
+        )
     elif data == "menu_security":
         await query.edit_message_text("🛡 **امنیت**", reply_markup=security_menu(), parse_mode="Markdown")
     elif data == "sec_guard":
