@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 PROVIDERS = {
     "gemini": {
         "label": "Gemini",
-        "model": "gemini-3.8-flash",
+        "model": "gemini-4-hydrogen",
         "kind": "gemini",
     },
     "chatgpt": {
