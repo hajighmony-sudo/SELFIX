@@ -639,9 +639,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("اسکرین‌شات از صفحه دستگاه از داخل سلف‌بات قابل دسترسی نیست؛ برای رسانه‌های تلگرام از .مشخصات رسانه استفاده کن.", reply_markup=back_to("menu_media"))
     elif data == "media_content":
         await query.edit_message_text("تولید محتوا به سرویس تولیدی جداگانه نیاز دارد و در این نسخه فعال نیست.", reply_markup=back_to("menu_media"))
-    elif data in {"media_voice", "media_screen", "media_content"}:
-        await query.edit_message_text("🚧 این ابزار هنوز به پیاده‌سازی اجرایی متصل نشده است.", reply_markup=back_to("menu_media"))
-
     elif data == "menu_tools":
         await query.edit_message_text("🧰 **جعبه ابزار**", reply_markup=tools_menu(), parse_mode="Markdown")
     elif data == "tool_info":
@@ -653,7 +650,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "tool_translate":
         await query.edit_message_text("🌐 نمونه: .ترجمه en سلام", reply_markup=back_to("menu_tools"))
     elif data == "tool_currency":
-        await query.edit_message_text("💵 دستور: .ارز — نرخ فعلی در نسخه موجود نمونه‌ای است و نرخ زنده محسوب نمی‌شود.", reply_markup=back_to("menu_tools"))
+        await query.edit_message_text("💵 دستور: .ارز — منبع معتبر و زنده قیمت بازار ایران هنوز متصل نیست؛ بنابراین فعلاً قیمت ساختگی نمایش داده نمی‌شود.", reply_markup=back_to("menu_tools"))
     elif data == "tool_weather":
         await query.edit_message_text(
             "🌦 وضعیت هوای زنده شهرها\n"
