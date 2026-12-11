@@ -5,7 +5,9 @@ import asyncio
 import ipaddress
 import logging
 import os
+import shutil
 import socket
+import tempfile
 from urllib.parse import urlsplit
 
 from telethon import TelegramClient
@@ -51,13 +53,14 @@ class MediaService:
 
         status_msg = None
         filename = None
+        work_dir = tempfile.mkdtemp(prefix="selfix-url-", dir=self.download_dir)
         try:
             safe_url = await self._validate_url(url)
             if event:
                 status_msg = await event.respond("در حال بررسی و دانلود لینک...")
 
             ydl_opts = {
-                "outtmpl": os.path.join(self.download_dir, "%(id)s.%(ext)s"),
+                "outtmpl": os.path.join(work_dir, "%(id)s.%(ext)s"),
                 "format": "best[height<=720]/best",
                 "quiet": True,
                 "no_warnings": True,
@@ -105,11 +108,7 @@ class MediaService:
                     logger.debug("Could not update download status message", exc_info=True)
             return False, str(exc)
         finally:
-            if filename and os.path.isfile(filename):
-                try:
-                    os.remove(filename)
-                except OSError:
-                    logger.warning("Could not remove downloaded file: %s", filename)
+            shutil.rmtree(work_dir, ignore_errors=True)
 
     async def download_replied(self, event):
         if not event.is_reply:
@@ -121,8 +120,9 @@ class MediaService:
 
         status = await event.respond("در حال دریافت رسانه...")
         path = None
+        work_dir = tempfile.mkdtemp(prefix="selfix-reply-", dir=self.download_dir)
         try:
-            path = await self.client.download_media(reply, file=self.download_dir)
+            path = await self.client.download_media(reply, file=work_dir)
             if not path:
                 raise RuntimeError("دریافت فایل ناموفق بود")
             if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
@@ -141,11 +141,7 @@ class MediaService:
             await status.edit(f"❌ خطا: {str(exc)[:150]}")
             return False, str(exc)
         finally:
-            if path and os.path.isfile(path):
-                try:
-                    os.remove(path)
-                except OSError:
-                    logger.warning("Could not remove temporary media: %s", path)
+            shutil.rmtree(work_dir, ignore_errors=True)
 
     async def download_reply(self, event):
         """Backward-compatible alias for the reply download command."""
@@ -165,8 +161,9 @@ class MediaService:
 
         status = await event.respond("در حال تبدیل به ویدیو گرد...")
         path = None
+        work_dir = tempfile.mkdtemp(prefix="selfix-round-", dir=self.download_dir)
         try:
-            path = await self.client.download_media(reply, file=self.download_dir)
+            path = await self.client.download_media(reply, file=work_dir)
             if not path:
                 raise RuntimeError("دریافت ویدیو ناموفق بود")
             if os.path.getsize(path) > self.MAX_DOWNLOAD_BYTES:
@@ -185,8 +182,4 @@ class MediaService:
             await status.edit(f"❌ خطا: {str(exc)[:150]}")
             return False, str(exc)
         finally:
-            if path and os.path.isfile(path):
-                try:
-                    os.remove(path)
-                except OSError:
-                    logger.warning("Could not remove temporary video: %s", path)
+            shutil.rmtree(work_dir, ignore_errors=True)
